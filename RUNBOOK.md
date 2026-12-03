@@ -293,7 +293,7 @@ npm run report-bug -- --dry-run
 The agent is pinned to a release tag in `package.json`:
 
 ```json
-"artemis-agent": "github:built-for-devs/artemis-agent#v0.3.0"
+"artemis-agent": "github:built-for-devs/artemis-agent#v0.3.1"
 ```
 
 To update:
@@ -301,13 +301,13 @@ To update:
 1. Read the release notes for the new tag, for example:
 
    ```sh
-   gh release view v0.3.0 --repo built-for-devs/artemis-agent
+   gh release view v0.3.1 --repo built-for-devs/artemis-agent
    ```
 
-2. Change the tag in `package.json` to the new one, then:
+2. Install the new tag. This updates both `package.json` and `package-lock.json`. Editing the tag in `package.json` and running a plain `npm install` keeps the old version, because the lockfile pins it:
 
    ```sh
-   npm install
+   npm install "artemis-agent@github:built-for-devs/artemis-agent#v0.3.1"
    npm run jobs
    npm run typecheck
    npm run doctor
@@ -326,7 +326,7 @@ To update:
 
    On a local-only stack, `vercel.json` and `api` have no changes and `git add` skips them.
 
-To go back, set the previous tag and repeat the same steps.
+To go back, install the previous tag the same way and repeat the same steps.
 
 ### Why `package.json` has `overrides`
 
