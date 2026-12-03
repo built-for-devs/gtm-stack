@@ -13,8 +13,8 @@
     "jobs": "artemis jobs",
     "run": "artemis run",
     "carryout": "artemis carryout",
-    "schedule:vercel": "ARTEMIS_HOST=vercel artemis schedule install",
-    "schedule:local": "ARTEMIS_HOST=local artemis schedule install",
+    "schedule:vercel": "cross-env ARTEMIS_HOST=vercel artemis schedule install",
+    "schedule:local": "cross-env ARTEMIS_HOST=local artemis schedule install",
     "report-bug": "artemis report-bug",
     "typecheck": "tsc --noEmit"
   },
@@ -23,6 +23,10 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "cross-env": "^10.1.0",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "@stablelib/ed25519": "^2.1.1"
   }
 }
