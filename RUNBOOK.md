@@ -9,7 +9,7 @@ This guide takes a new client from nothing to scheduled jobs. Follow the steps i
 - A model provider account for the client (Anthropic by default).
 - Node.js 22.18.0 or later and npm. Check with `node -v`.
 - The GitHub CLI (`gh`) signed in, for the commands in step 1. Check with `gh auth status`.
-- For Vercel: a Vercel account in the client's team. For local schedules: the computer that will run the jobs.
+- For Vercel: a Vercel account in the client's team. For local schedules: the macOS or Linux computer that will run the jobs. Every script also runs on Windows, but local schedules need launchd or cron.
 
 **Contents:**
 [1. Make the client's copy](#1-make-the-clients-copy) ·
@@ -18,6 +18,7 @@ This guide takes a new client from nothing to scheduled jobs. Follow the steps i
 [4. Fill env, install, doctor](#4-fill-env-install-doctor) ·
 [5. Run each job once](#5-run-each-job-once) ·
 [6. Turn on schedules](#6-turn-on-schedules) ·
+[Switching hosts](#switching-hosts) ·
 [7. Bug reporting](#7-bug-reporting) ·
 [8. Updating](#8-updating) ·
 [9. Handing over](#9-handing-over) ·
@@ -52,9 +53,10 @@ Pick a short lowercase prefix for the client, such as `acme`. Custom jobs for th
 1. Sign in to Quiver at https://www.quivergtm.dev and open the client's workspace, or create one. A workspace with the slug `acme` lives at `https://acme.quivergtm.dev`.
 2. Note the workspace's MCP URL: `https://<slug>.quivergtm.dev/api/mcp`. This is `QUIVER_MCP_URL`.
 3. Make sure the workspace's marketing context is filled in. The jobs read it, and bug report redaction uses the names in it.
-4. Go to **Settings → API tokens** and create an **agent** key with the `mcp` scope. It starts with `qvr_`. Copy it now: this is `QUIVER_AGENT_KEY`.
+4. Go to **Settings → API tokens**. Under **Create a token**, type a **Name** (for example `artemis agent`), choose **Agent MCP key**, and click **Create token**. Only workspace admins see the **Agent MCP key** option.
+5. Copy the key. It starts with `qvr_` and is shown only once. This is `QUIVER_AGENT_KEY`.
 
-Use an agent key, not a personal key. The agent role can read the workspace, load skills, save drafts, raise decisions and record runs. It cannot change marketing context, answer decisions or change settings, so people stay in charge of what goes out.
+Use an **Agent MCP key**, not a **Personal MCP key**. The agent role can read the workspace, load skills, save drafts, raise decisions and record runs. It cannot change marketing context, answer decisions or change settings, so people stay in charge of what goes out.
 
 Custom skills, rubrics and the integrations setting live in this Quiver workspace. Nothing about them is stored in this repo.
 
@@ -186,9 +188,31 @@ Vercel's Hobby plan is for personal, non-commercial use. Use Pro for client work
 6. Click **Deploy**. Vercel runs crons on production deployments only.
 7. In **Settings → Cron Jobs**, check that every job is listed. Click **Run** on `daily-review` to test it, then look for the run in Quiver's **Runs** page. Function logs are under **Logs**.
 
+**Keep `public/`.** `vercel.json` sets `outputDirectory` to `public`, which holds only `robots.txt` and `.gitkeep`. It stops Vercel serving the repo root, so the config and job files are never public. Do not delete the folder.
+
 Vercel picks the Node.js version from `engines.node` in `package.json`. If a deploy fails with a TypeScript or type stripping error, set **Settings → Build and Deployment → Node.js Version** to `24.x`.
 
 Vercel cron times are UTC. `schedule:vercel` converts from `ARTEMIS_TIMEZONE` using the offset on the day you run it, so rerun steps 2 and 3 when daylight saving time starts or ends.
+
+**Turn off Vercel schedules.** To stop every cron but keep the project, remove the cron entries and function files, then commit and push:
+
+```sh
+npm run schedule:vercel -- --uninstall
+git add -A vercel.json api
+git commit -m "chore: remove vercel schedules"
+git push
+```
+
+Vercel stops the crons on the next production deploy. To stop everything, delete the project instead: in Vercel, open the project, **Settings → General**, **Delete Project**.
+
+**The deploy hook.** The install also writes `api/hooks/deploy.js`, the route `POST /api/hooks/deploy`. A GitHub webhook can call it when the client merges or deploys, and it runs the job whose `webhook` is `"deploy"` (the `change-pipeline` job from artemis-agent). It checks the `X-Hub-Signature-256` header against `DEPLOY_HOOK_SECRET`, and answers `503` until that secret is set, so it stays disabled by default. To turn it on:
+
+1. Copy `jobs/change-pipeline.ts` from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs) into `jobs/`, change its imports to `from "artemis-agent"`, and commit it.
+2. Add these to the Vercel project's **Environment Variables** and redeploy:
+   - `DEPLOY_HOOK_SECRET`: 16 or more characters. Make one with `openssl rand -hex 32`.
+   - `ARTEMIS_WATCH_REPOS`: the repos to watch, comma-separated, such as `client-org/website,client-org/docs`.
+   - `GITHUB_TOKEN`: a token that can read those repos.
+3. In each watched repo on GitHub, **Settings → Webhooks → Add webhook**: set **Payload URL** to `https://<project>.vercel.app/api/hooks/deploy`, **Content type** to `application/json`, **Secret** to the same `DEPLOY_HOOK_SECRET`, and pick the events **Pushes**, **Pull requests** and **Deployment statuses**.
 
 ### Option B: local schedules
 
@@ -224,6 +248,20 @@ npm run schedule:local
 ```sh
 npm run schedule:local -- --uninstall
 ```
+
+### Switching hosts
+
+Turn off the old host before you turn on the new one, so no job runs twice.
+
+**Vercel to local:**
+
+1. Turn off the Vercel schedules and push, as in [Turn off Vercel schedules](#option-a-vercel), or delete the Vercel project.
+2. On the computer that will run the jobs, do step 4, then `npm run schedule:local`.
+
+**Local to Vercel:**
+
+1. On the computer that runs the jobs: `npm run schedule:local -- --uninstall`.
+2. Follow [Option A](#option-a-vercel) from step 1.
 
 ## 7. Bug reporting
 
@@ -290,6 +328,10 @@ To update:
 
 To go back, set the previous tag and repeat the same steps.
 
+### Why `package.json` has `overrides`
+
+`package.json` pins `@stablelib/ed25519` to `^2.1.1` under `overrides`. An older version arrives through the Anthropic SDK that artemis-agent uses, and `npm audit` flags it (GHSA-x3ff-w252-2g7j). The override makes npm install the fixed version. Keep it while `npm audit` without it still reports the advisory; check by removing it, running `npm install` and `npm audit`, then putting it back if the advisory returns.
+
 ## 9. Handing over
 
 The client owns everything from the start: the repo is in their GitHub organization, the Quiver workspace is theirs, and the model, Vercel and Quiver accounts are billed to them. To hand over fully and remove Built for Devs:
@@ -309,6 +351,8 @@ Start with `npm run doctor`. Every `FAIL` line names the service and the check.
 
 | Symptom | Fix |
 |---|---|
+| `artemis config is invalid` | Read the `- path: message` lines first: each names the setting that is wrong and why. A trailing list of unset environment variables can include optional ones that are fine to leave unset. |
+| A value in `.env` is ignored | A variable exported in the shell wins over `.env`, even when it is empty. Check with `printenv QUIVER_AGENT_KEY`; if it prints an empty line, run `unset QUIVER_AGENT_KEY` (and remove the `export` from your profile). |
 | `artemis config is invalid` naming `quiver.key` or `models.keys` | `QUIVER_AGENT_KEY` or the provider's key is not set. Check `.env`, or the Vercel project's environment variables. |
 | `artemis config is invalid` naming `models.spend` or `carryout` | A number variable such as `ARTEMIS_SPEND_PER_JOB_USD` is not a number, or the per-job cap is above the per-day cap. |
 | `timezone must be an IANA zone` | Use a name like `America/New_York` or `Europe/London` in `ARTEMIS_TIMEZONE`. |
@@ -322,6 +366,7 @@ Start with `npm run doctor`. Every `FAIL` line names the service and the check.
 | A run is refused as `paused`, or a job shows `failed: auth <service>` | Fix that service's key, then run `npm run doctor`, which resumes the job when the key works. |
 | A run stops on missing sections, such as `audiences.buyers` | The Quiver context lacks what the skill reads. Fill it in Quiver, or change the job's `audience` to a slug the workspace has. |
 | A run fails with `spend cap reached` | Raise `ARTEMIS_SPEND_PER_JOB_USD` or `ARTEMIS_SPEND_PER_DAY_USD`, or wait for the next day. |
+| `POST /api/hooks/deploy` answers `503` | The deploy hook is off: `DEPLOY_HOOK_SECRET` is not set. See [the deploy hook](#option-a-vercel). A `401` means the webhook's secret does not match. |
 | A job never runs on Vercel | Check **Settings → Cron Jobs**. On Hobby, jobs that run more than once a day and `hosted: false` jobs are left out. Check `CRON_SECRET` is set; without it every cron call is rejected. |
 | Vercel cron runs at the wrong hour | Rerun `npm run schedule:vercel` with the right `ARTEMIS_TIMEZONE`, commit and push. |
 | A local job never runs | Check `npm run schedule:local -- --dry-run` lists it, the computer was awake, and the logs in `runs/launchd/` or `runs/cron.log`. |
