@@ -13,11 +13,21 @@ type Provider = "anthropic" | "openai" | "google" | "openrouter";
 type Host = "local" | "vercel";
 type BugMode = "ask" | "auto" | "off";
 
+/** A comma-separated list from the environment, or an empty list when the variable is unset. */
+const list = (name: string): string[] =>
+  (env(name) ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
 /** A number from the environment, or the fallback when the variable is unset. */
 const num = (name: string, fallback: number): number => {
   const raw = env(name);
   return raw === undefined ? fallback : Number(raw);
 };
+
+// The deploy hook (/api/hooks/deploy) stays off until DEPLOY_HOOK_SECRET is set.
+const deployHookSecret = env("DEPLOY_HOOK_SECRET");
 
 export default defineConfig({
   // Quiver: the client's workspace MCP endpoint and its agent key (Settings → API tokens).
@@ -62,6 +72,12 @@ export default defineConfig({
 
   // Optional: Treg paid data (analytics, Search Console, social). Jobs run without it.
   treg: { token: env("TREG_TOKEN"), org: env("TREG_ORG") },
+
+  // Optional: GitHub token for jobs that read repos, such as change-pipeline.
+  connectors: { github: env("GITHUB_TOKEN") },
+
+  // Optional: the deploy hook. Included only when DEPLOY_HOOK_SECRET is set.
+  ...(deployHookSecret ? { watch: { repos: list("ARTEMIS_WATCH_REPOS"), deployHookSecret } } : {}),
 
   // Optional: a Slack-compatible webhook for run summaries.
   notify: { webhook: env("ARTEMIS_NOTIFY_WEBHOOK") },
