@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: config and jobs load (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.18.0", "24"]
+    env:
+      # Placeholders that only satisfy config validation. Nothing here talks to Quiver or a model.
+      QUIVER_AGENT_KEY: qvr_ci_placeholder
+      ANTHROPIC_API_KEY: ci_placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx artemis jobs
+      - name: vercel schedule (dry run)
+        run: npm run schedule:vercel -- --dry-run
+      - name: local schedule (dry run)
+        run: npm run schedule:local -- --dry-run

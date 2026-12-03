@@ -1,0 +1,330 @@
+# Runbook: set up a client stack
+
+This guide takes a new client from nothing to scheduled jobs. Follow the steps in order. Each command runs from the root of the client's copy of this repo unless the step says otherwise.
+
+**You need:**
+
+- A GitHub account with permission to create repositories in the client's GitHub organization.
+- Admin access to the client's Quiver workspace (or permission to create one).
+- A model provider account for the client (Anthropic by default).
+- Node.js 22.18.0 or later and npm. Check with `node -v`.
+- The GitHub CLI (`gh`) signed in, for the commands in step 1. Check with `gh auth status`.
+- For Vercel: a Vercel account in the client's team. For local schedules: the computer that will run the jobs.
+
+**Contents:**
+[1. Make the client's copy](#1-make-the-clients-copy) ·
+[2. Quiver workspace and agent key](#2-quiver-workspace-and-agent-key) ·
+[3. Model keys](#3-model-keys) ·
+[4. Fill env, install, doctor](#4-fill-env-install-doctor) ·
+[5. Run each job once](#5-run-each-job-once) ·
+[6. Turn on schedules](#6-turn-on-schedules) ·
+[7. Bug reporting](#7-bug-reporting) ·
+[8. Updating](#8-updating) ·
+[9. Handing over](#9-handing-over) ·
+[10. Troubleshooting](#10-troubleshooting)
+
+---
+
+## 1. Make the client's copy
+
+Create the copy inside the client's GitHub organization, so the client owns it from day one.
+
+**In the browser:** open https://github.com/built-for-devs/gtm-stack, click **Use this template** → **Create a new repository**, choose the client's organization as the owner, name it (for example `gtm-stack`), select **Private**, then click **Create repository**.
+
+**Or from the terminal** (replace `client-org` with the client's GitHub organization):
+
+```sh
+gh repo create client-org/gtm-stack --private --template built-for-devs/gtm-stack --clone
+cd gtm-stack
+```
+
+If you used the browser, clone it:
+
+```sh
+gh repo clone client-org/gtm-stack
+cd gtm-stack
+```
+
+Pick a short lowercase prefix for the client, such as `acme`. Custom jobs for this client are named `jobs/<prefix>-<name>.ts`. See [jobs/README.md](jobs/README.md#naming-custom-jobs).
+
+## 2. Quiver workspace and agent key
+
+1. Sign in to Quiver at https://www.quivergtm.dev and open the client's workspace, or create one. A workspace with the slug `acme` lives at `https://acme.quivergtm.dev`.
+2. Note the workspace's MCP URL: `https://<slug>.quivergtm.dev/api/mcp`. This is `QUIVER_MCP_URL`.
+3. Make sure the workspace's marketing context is filled in. The jobs read it, and bug report redaction uses the names in it.
+4. Go to **Settings → API tokens** and create an **agent** key with the `mcp` scope. It starts with `qvr_`. Copy it now: this is `QUIVER_AGENT_KEY`.
+
+Use an agent key, not a personal key. The agent role can read the workspace, load skills, save drafts, raise decisions and record runs. It cannot change marketing context, answer decisions or change settings, so people stay in charge of what goes out.
+
+Custom skills, rubrics and the integrations setting live in this Quiver workspace. Nothing about them is stored in this repo.
+
+## 3. Model keys
+
+The default provider is Anthropic. Create an API key in the client's Anthropic Console account (https://console.anthropic.com, **API Keys**) so usage is billed to the client. This is `ANTHROPIC_API_KEY`.
+
+To use another provider, set `ARTEMIS_MODEL_PROVIDER` to `openai`, `google` or `openrouter`, set that provider's key (`OPENAI_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY`), and set the three model names (`ARTEMIS_MODEL_DESIGN`, `ARTEMIS_MODEL_DRAFT`, `ARTEMIS_MODEL_JUDGE`) to that provider's models. `npm run doctor` reports a model it has no price for.
+
+Spend is capped at $2 per run and $20 per day by default. Change it with `ARTEMIS_SPEND_PER_JOB_USD` and `ARTEMIS_SPEND_PER_DAY_USD`.
+
+## 4. Fill env, install, doctor
+
+1. Create your `.env` from the example and open it in an editor:
+
+   ```sh
+   cp .env.example .env
+   ```
+
+2. Fill in the three required values: `QUIVER_MCP_URL`, `QUIVER_AGENT_KEY` and `ANTHROPIC_API_KEY` (or your provider's key). Set `ARTEMIS_TIMEZONE` to the client's IANA timezone, such as `America/New_York`. Leave `ARTEMIS_HOST` unset in `.env`; the schedule scripts in step 6 set it.
+
+   `.env` is gitignored. Never commit it. `artemis.config.ts` reads every value from the environment, and loads `.env` when the file exists. A variable already set in your shell wins over `.env`.
+
+3. Install. This downloads `artemis-agent` at the pinned tag from GitHub and builds it:
+
+   ```sh
+   npm install
+   ```
+
+4. List the jobs the agent loads:
+
+   ```sh
+   npm run jobs
+   ```
+
+5. Check everything:
+
+   ```sh
+   npm run doctor
+   ```
+
+   Every line should start with `ok`. A `FAIL` line names what is wrong; see [Troubleshooting](#10-troubleshooting). On a machine that will not run local schedules, a `FAIL host` line about `launchctl` or `crontab` can be ignored.
+
+## 5. Run each job once
+
+Run every job by hand before you schedule anything:
+
+```sh
+npm run run -- daily-review
+npm run run -- weekly-report
+npm run run -- social-pipeline
+npm run run -- context-health
+npm run run -- os-health
+```
+
+Each command prints the run's `status` and `run_id`. Then check the results in the client's Quiver workspace:
+
+- **Runs** shows each run, its status and its cost.
+- **Decisions** shows anything the run wants a person to approve, with the draft it saved.
+
+A job runs once per day by default. To run it again the same day, add `--force`:
+
+```sh
+npm run run -- daily-review --force
+```
+
+Local run logs are in `runs/<job>/<run_id>.jsonl`. To print one:
+
+```sh
+npx artemis logs <run_id>
+```
+
+## 6. Turn on schedules
+
+Choose one host per client: **Vercel** (hosted, nothing needs to stay on) or **local** (a computer the client or you keep on). Do not turn on both, or every job runs twice.
+
+### Answered decisions: carry-out
+
+Both hosts also schedule `carryout`. It carries out the decisions people answer **yes** in Quiver. Nothing is published unless a person approved it.
+
+### Option A: Vercel
+
+**Plan limits:**
+
+| | Hobby | Pro |
+|---|---|---|
+| Cron frequency | Once a day per job at most. Vercel may start it anywhere in the scheduled hour. | Down to once a minute, started in the scheduled minute. |
+| Function length | 300 seconds | 800 seconds |
+| Jobs left out | Jobs that run more than once a day, and jobs with `hosted: false` | Jobs with `hosted: false` |
+| Carry-out | Once a day at 08:00 | Every `ARTEMIS_CARRYOUT_EVERY_MINUTES` |
+
+Vercel's Hobby plan is for personal, non-commercial use. Use Pro for client work.
+
+**Steps:**
+
+1. In `.env`, set `ARTEMIS_VERCEL_PLAN` (`hobby` or `pro`) and `ARTEMIS_TIMEZONE` to the values the Vercel project will use.
+2. Write the Vercel host files and check the output:
+
+   ```sh
+   npm run schedule:vercel -- --dry-run
+   npm run schedule:vercel
+   ```
+
+   This writes `vercel.json` (one cron per job plus carry-out, converted to UTC), `api/cron/[job].js` and `api/hooks/deploy.js`. The template ships these files written for `UTC` and `hobby`, so rerun this whenever the timezone, plan or jobs change.
+
+3. Commit and push:
+
+   ```sh
+   git add vercel.json api
+   git commit -m "chore: schedule jobs on vercel"
+   git push
+   ```
+
+4. In Vercel, click **Add New…** → **Project**, import the client's repo, leave **Framework Preset** as **Other**, and leave the build and output settings empty (`vercel.json` sets them).
+5. Before the first deploy, open **Environment Variables** and add these for **Production**:
+
+   | Variable | Value |
+   |---|---|
+   | `ARTEMIS_HOST` | `vercel` |
+   | `CRON_SECRET` | A random string. Make one with `openssl rand -hex 32`. |
+   | `QUIVER_MCP_URL` | The workspace MCP URL |
+   | `QUIVER_AGENT_KEY` | The agent key |
+   | `ANTHROPIC_API_KEY` | The model key (or your provider's key and `ARTEMIS_MODEL_PROVIDER`) |
+   | `ARTEMIS_VERCEL_PLAN` | `hobby` or `pro`, the same as in step 1 |
+   | `ARTEMIS_TIMEZONE` | The same as in step 1 |
+
+   Add any other variable from `.env.example` you changed, such as spend caps or `ARTEMIS_BUG_REPORTS`.
+
+6. Click **Deploy**. Vercel runs crons on production deployments only.
+7. In **Settings → Cron Jobs**, check that every job is listed. Click **Run** on `daily-review` to test it, then look for the run in Quiver's **Runs** page. Function logs are under **Logs**.
+
+Vercel picks the Node.js version from `engines.node` in `package.json`. If a deploy fails with a TypeScript or type stripping error, set **Settings → Build and Deployment → Node.js Version** to `24.x`.
+
+Vercel cron times are UTC. `schedule:vercel` converts from `ARTEMIS_TIMEZONE` using the offset on the day you run it, so rerun steps 2 and 3 when daylight saving time starts or ends.
+
+### Option B: local schedules
+
+On macOS this installs one launchd agent per job in `~/Library/LaunchAgents/`. On Linux it adds one managed block to your crontab.
+
+1. Clone the client's repo onto the computer that will run the jobs, then do step 4 there (`.env`, `npm install`, `npm run doctor`).
+2. Preview, then install:
+
+   ```sh
+   npm run schedule:local -- --dry-run
+   npm run schedule:local
+   ```
+
+**Where secrets come from.** Each scheduled run starts your login shell (`$SHELL -lc`), changes to the repo folder and runs the agent. The agent reads secrets from:
+
+- the repo's `.env` file, which `artemis.config.ts` loads on every run, or
+- environment variables exported in your login profile (`~/.zprofile` on macOS with zsh, `~/.bash_profile` or `~/.profile` on Linux). These win over `.env`.
+
+No secret is written into a plist or the crontab.
+
+**Keep the computer on.** A job runs only when the computer is awake at its time. If a Mac was asleep, launchd runs the missed job when it wakes; if it was shut down, the job is skipped. Cron skips missed jobs.
+
+**Logs:** each run writes `runs/<job>/<run_id>.jsonl`. launchd's output goes to `runs/launchd/`, cron's to `runs/cron.log`.
+
+**Reinstall** after you change a job's schedule, add a job, move the repo folder, or change `ARTEMIS_TIMEZONE`, and when daylight saving time starts or ends:
+
+```sh
+npm run schedule:local
+```
+
+**Uninstall** everything the install wrote:
+
+```sh
+npm run schedule:local -- --uninstall
+```
+
+## 7. Bug reporting
+
+When a run hits what looks like a product bug, the agent drafts a report for Built for Devs. Bugs are unexpected Quiver tool errors, crashes and programming errors inside the agent. Expected refusals, spend caps, rate limits, network problems and errors from this repo's own job code are not reported.
+
+**What it sends.** Before anything leaves, the report is redacted: secrets, keys, emails, phone numbers, IP addresses, file paths, the client's domains, quoted text, and the product, company, customer and competitor names from the Quiver context are stripped. Then a leak scan runs, and any hit blocks the report. Prompts and model output are never part of a report.
+
+**Ask mode (the default).** Each report becomes a decision in Quiver's **Decisions** page: "Report this bug to Built for Devs?", with the redacted report as its summary. A person reads it. A **yes** sends it on the next carry-out; a **no** sends nothing. Repeats of the same bug are grouped, and at most 10 reports a day are raised (`ARTEMIS_BUG_REPORTS_PER_DAY`).
+
+**Other modes.** Set `ARTEMIS_BUG_REPORTS` (in `.env` and, on Vercel, in the project's environment variables):
+
+| Value | What happens |
+|---|---|
+| `ask` | A Quiver decision first. Sends the redacted message too, because a person reviews it. |
+| `auto` | Sends without asking, with structured fields only: error type and code, tool, skill and job names, the agent's own stack frames, versions and a fingerprint. Never the error message. |
+| `off` | Nothing is captured or sent. |
+
+**Check it:**
+
+```sh
+npm run doctor
+npm run report-bug -- --dry-run
+```
+
+`doctor` shows the mode and whether the Quiver workspace accepts reports. `report-bug --dry-run` prints exactly what would be sent for the last failed local run, and sends nothing.
+
+## 8. Updating
+
+The agent is pinned to a release tag in `package.json`:
+
+```json
+"artemis-agent": "github:built-for-devs/artemis-agent#v0.3.0"
+```
+
+To update:
+
+1. Read the release notes for the new tag, for example:
+
+   ```sh
+   gh release view v0.3.0 --repo built-for-devs/artemis-agent
+   ```
+
+2. Change the tag in `package.json` to the new one, then:
+
+   ```sh
+   npm install
+   npm run jobs
+   npm run typecheck
+   npm run doctor
+   ```
+
+3. Write the host files again, because a release can change them:
+   - Vercel: `npm run schedule:vercel`
+   - Local: `npm run schedule:local`
+4. Commit and push:
+
+   ```sh
+   git add package.json package-lock.json vercel.json api
+   git commit -m "chore: update artemis-agent"
+   git push
+   ```
+
+   On a local-only stack, `vercel.json` and `api` have no changes and `git add` skips them.
+
+To go back, set the previous tag and repeat the same steps.
+
+## 9. Handing over
+
+The client owns everything from the start: the repo is in their GitHub organization, the Quiver workspace is theirs, and the model, Vercel and Quiver accounts are billed to them. To hand over fully and remove Built for Devs:
+
+1. **GitHub:** in the repo, **Settings → Collaborators and teams**, remove Built for Devs people and teams.
+2. **Quiver:** in **Settings → Team**, remove Built for Devs members. In **Settings → API tokens**, the client creates a new agent key and revokes the old one.
+3. **Model keys:** the client creates a new key in their provider account and deletes the old one.
+4. **Put the new keys in place:** in the Vercel project's **Environment Variables** (then redeploy), or in `.env` or the login profile on the local computer.
+5. **Vercel:** in the team's **Settings → Members**, remove Built for Devs people. Make sure the project is in the client's team.
+6. **Run `npm run doctor`** with the new keys and check that every line is `ok`.
+
+Bug reports in `ask` mode go to Built for Devs only when someone at the client answers yes. Set `ARTEMIS_BUG_REPORTS=off` to stop them entirely.
+
+## 10. Troubleshooting
+
+Start with `npm run doctor`. Every `FAIL` line names the service and the check.
+
+| Symptom | Fix |
+|---|---|
+| `artemis config is invalid` naming `quiver.key` or `models.keys` | `QUIVER_AGENT_KEY` or the provider's key is not set. Check `.env`, or the Vercel project's environment variables. |
+| `artemis config is invalid` naming `models.spend` or `carryout` | A number variable such as `ARTEMIS_SPEND_PER_JOB_USD` is not a number, or the per-job cap is above the per-day cap. |
+| `timezone must be an IANA zone` | Use a name like `America/New_York` or `Europe/London` in `ARTEMIS_TIMEZONE`. |
+| `FAIL quiver reachable with the agent key` (Unauthorized) | The key is wrong, revoked, or not an MCP key. Create an agent key in **Settings → API tokens**, and check `QUIVER_MCP_URL` ends in `/api/mcp`. |
+| `FAIL quiver context write tools hidden from the agent` | The key acts as a person, not the agent. Use an agent key. |
+| `FAIL skills job skills in Quiver: missing: ...` | The workspace does not serve a skill a job names. Check the job's `skill:` name, or remove the job. |
+| `... is TypeScript, and Node.js ... does not strip types` | Node is older than 22.18.0. Upgrade Node. On Vercel, set the Node.js version to `24.x`. |
+| `npm install` fails to fetch `artemis-agent` | The machine cannot reach GitHub, or the tag in `package.json` does not exist. Check the tag on https://github.com/built-for-devs/artemis-agent/releases. |
+| A run is refused as `already_ran_today` | It already ran today. Add `--force` to run it by hand again. |
+| A run is refused as `locked` | Another run of the job is in progress. Wait for it to finish. |
+| A run is refused as `paused`, or a job shows `failed: auth <service>` | Fix that service's key, then run `npm run doctor`, which resumes the job when the key works. |
+| A run stops on missing sections, such as `audiences.buyers` | The Quiver context lacks what the skill reads. Fill it in Quiver, or change the job's `audience` to a slug the workspace has. |
+| A run fails with `spend cap reached` | Raise `ARTEMIS_SPEND_PER_JOB_USD` or `ARTEMIS_SPEND_PER_DAY_USD`, or wait for the next day. |
+| A job never runs on Vercel | Check **Settings → Cron Jobs**. On Hobby, jobs that run more than once a day and `hosted: false` jobs are left out. Check `CRON_SECRET` is set; without it every cron call is rejected. |
+| Vercel cron runs at the wrong hour | Rerun `npm run schedule:vercel` with the right `ARTEMIS_TIMEZONE`, commit and push. |
+| A local job never runs | Check `npm run schedule:local -- --dry-run` lists it, the computer was awake, and the logs in `runs/launchd/` or `runs/cron.log`. |
+| A local job fails with config errors but `npm run doctor` passes | The scheduler's login shell does not see your variables. Keep them in the repo's `.env`, or export them in the login profile, not only in an interactive shell file such as `~/.zshrc`. |
+
+Still stuck? Open an issue at https://github.com/built-for-devs/artemis-agent/issues with the `doctor` output, the run's error and the host. Issues are public: do not paste keys or workspace content.
