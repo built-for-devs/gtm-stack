@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Placeholders that only satisfy config validation. Nothing here talks to Quiver or a model.
+  QUIVER_AGENT_KEY: qvr_ci_placeholder
+  ANTHROPIC_API_KEY: ci_placeholder
+
 jobs:
   check:
     name: config and jobs load (node ${{ matrix.node }})
@@ -16,10 +21,6 @@ jobs:
       fail-fast: false
       matrix:
         node: ["22.18.0", "24"]
-    env:
-      # Placeholders that only satisfy config validation. Nothing here talks to Quiver or a model.
-      QUIVER_AGENT_KEY: qvr_ci_placeholder
-      ANTHROPIC_API_KEY: ci_placeholder
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -27,9 +28,25 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=moderate
       - run: npm run typecheck
       - run: npx artemis jobs
-      - name: vercel schedule (dry run)
-        run: npm run schedule:vercel -- --dry-run
       - name: local schedule (dry run)
         run: npm run schedule:local -- --dry-run
+      - name: vercel host files are current
+        run: |
+          npm run schedule:vercel
+          git diff --exit-code vercel.json api
+
+  windows:
+    name: scripts run on windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx artemis jobs
+      - run: npm run schedule:vercel -- --dry-run
