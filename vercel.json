@@ -1,35 +1,47 @@
 {
   "outputDirectory": "public",
-  "crons": [
-    {
-      "path": "/api/cron/context-health",
-      "schedule": "0 15 * * 5"
-    },
-    {
-      "path": "/api/cron/daily-review",
-      "schedule": "30 7 * * *"
-    },
-    {
-      "path": "/api/cron/os-health",
-      "schedule": "0 16 * * 5"
-    },
-    {
-      "path": "/api/cron/social-pipeline",
-      "schedule": "0 10 * * 4"
-    },
-    {
-      "path": "/api/cron/weekly-report",
-      "schedule": "45 9 * * 1"
-    },
-    {
-      "path": "/api/cron/carryout",
-      "schedule": "0 8 * * *"
-    }
-  ],
   "functions": {
     "api/**/*.js": {
       "maxDuration": 300,
       "includeFiles": "{artemis.config.ts,jobs/**,node_modules/artemis-agent/**}"
+    }
+  },
+  "schedules": {
+    "artemis-context-health": {
+      "schedule": "0 15 * * 5",
+      "timezone": "UTC",
+      "path": "/api/cron/context-health",
+      "requestMethod": "GET"
+    },
+    "artemis-daily-review": {
+      "schedule": "30 7 * * *",
+      "timezone": "UTC",
+      "path": "/api/cron/daily-review",
+      "requestMethod": "GET"
+    },
+    "artemis-os-health": {
+      "schedule": "0 16 * * 5",
+      "timezone": "UTC",
+      "path": "/api/cron/os-health",
+      "requestMethod": "GET"
+    },
+    "artemis-social-pipeline": {
+      "schedule": "0 10 * * 4",
+      "timezone": "UTC",
+      "path": "/api/cron/social-pipeline",
+      "requestMethod": "GET"
+    },
+    "artemis-weekly-report": {
+      "schedule": "45 9 * * 1",
+      "timezone": "UTC",
+      "path": "/api/cron/weekly-report",
+      "requestMethod": "GET"
+    },
+    "artemis-carryout": {
+      "schedule": "*/30 * * * *",
+      "timezone": "UTC",
+      "path": "/api/cron/carryout",
+      "requestMethod": "GET"
     }
   }
 }
