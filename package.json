@@ -21,7 +21,7 @@
     "test": "node --test scripts/set-secret.test.mjs"
   },
   "dependencies": {
-    "artemis-agent": "github:built-for-devs/artemis-agent#v0.3.1"
+    "artemis-agent": "github:built-for-devs/artemis-agent#v0.4.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
