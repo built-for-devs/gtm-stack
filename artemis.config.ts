@@ -26,9 +26,6 @@ const num = (name: string, fallback: number): number => {
   return raw === undefined ? fallback : Number(raw);
 };
 
-// The deploy hook (/api/hooks/deploy) stays off until DEPLOY_HOOK_SECRET is set.
-const deployHookSecret = env("DEPLOY_HOOK_SECRET");
-
 export default defineConfig({
   // Quiver: the client's workspace MCP endpoint and its agent key (Settings → API tokens).
   quiver: {
@@ -56,12 +53,14 @@ export default defineConfig({
 
   // Where schedules run: "vercel" (hosted crons) or "local" (launchd on macOS, cron on Linux).
   host: (env("ARTEMIS_HOST") as Host | undefined) ?? "local",
-  vercel: { plan: (env("ARTEMIS_VERCEL_PLAN") as "hobby" | "pro" | undefined) ?? "hobby" },
+  // Enterprise gets Pro's limits.
+  vercel: { plan: (env("ARTEMIS_VERCEL_PLAN") as "hobby" | "pro" | "enterprise" | undefined) ?? "hobby" },
 
   // IANA zone for every job schedule. Re-run the schedule install after changing it.
   timezone: env("ARTEMIS_TIMEZONE") ?? "UTC",
 
-  // How often answered Quiver decisions are carried out. Vercel Hobby runs it once a day.
+  // How often answered Quiver decisions are carried out: 11 minutes or more (a lower value is
+  // raised to 11). Vercel Hobby runs it at most every 15 minutes.
   carryout: { everyMinutes: num("ARTEMIS_CARRYOUT_EVERY_MINUTES", 30) },
 
   // Product bugs the agent hits: "ask" raises a Quiver decision before anything is sent.
@@ -73,11 +72,16 @@ export default defineConfig({
   // Optional: Treg paid data (analytics, Search Console, social). Jobs run without it.
   treg: { token: env("TREG_TOKEN"), org: env("TREG_ORG") },
 
-  // Optional: GitHub token for jobs that read repos, such as change-pipeline.
+  // Optional: GitHub token for jobs that read repos (product-sync, change-pipeline).
   connectors: { github: env("GITHUB_TOKEN") },
 
-  // Optional: the deploy hook. Included only when DEPLOY_HOOK_SECRET is set.
-  ...(deployHookSecret ? { watch: { repos: list("ARTEMIS_WATCH_REPOS"), deployHookSecret } } : {}),
+  // Optional: the client's product repos (owner/name) the agent may read, and the client's own
+  // domains, the only sites a job that reads repos may fetch pages from.
+  product: { repos: list("ARTEMIS_PRODUCT_REPOS"), sites: list("ARTEMIS_PRODUCT_SITES") },
+
+  // Optional: repos the change-pipeline watches. The deploy hook (/api/hooks/deploy) answers 503
+  // until DEPLOY_HOOK_SECRET is set.
+  watch: { repos: list("ARTEMIS_WATCH_REPOS"), deployHookSecret: env("DEPLOY_HOOK_SECRET") },
 
   // Optional: a Slack-compatible webhook for run summaries.
   notify: { webhook: env("ARTEMIS_NOTIFY_WEBHOOK") },

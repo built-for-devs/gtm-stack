@@ -18,11 +18,15 @@ This prints the config file and jobs folder in use, then one line per job.
 | `context-health` | `context-health` | `weekly 5 15:00` (Friday) | Quiver |
 | `os-health` | `os-health` | `weekly 5 16:00` (Friday) | Quiver |
 
-These are copies of stock jobs from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs), with their imports changed to `from "artemis-agent"`. None of them needs a connector key. Jobs that ask for `analytics.read`, `searchConsole.read` or `social.read` get that data only when `TREG_TOKEN` is set, and run without it otherwise.
+These are copies of stock jobs from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs), with their imports changed to `from "artemis-agent"`. None of them needs a connector key. Jobs that ask for `analytics.read`, `searchConsole.read` or `social.read` get that data only when `TREG_TOKEN` is set, and run without it otherwise. What each job reads and makes, with and without data, is in [RUNBOOK.md](../RUNBOOK.md#what-each-job-needs-and-makes).
 
-`weekly-report` writes for the audience `buyers`. Change `audience` to a slug from the client's Quiver workspace. Removing the line works only when the workspace has exactly one audience; with several, the run stops and names the missing audience.
+`weekly-report` writes for the audience `buyers`. Change `audience` to a slug from the client's Quiver workspace. When the workspace has no audiences, the run writes for the ICP instead. When the workspace has audiences but not that one, the run goes on without an audience. It does not stop.
 
 Times are in the config's timezone (`ARTEMIS_TIMEZONE`, default `UTC`).
+
+Each stock job's `timeoutSec` is 240, below Vercel Hobby's 300-second function limit, so a run can save its result before Vercel stops it. The agent stops each run 40 seconds before the plan's limit to finish cleanly, so keep `timeoutSec` at 260 or less on Hobby. On Pro or Enterprise, raise it up to 760 (their limit is 800 seconds), especially for `social-pipeline`: when its first draft scores low it writes a second one, and that makes the run longer.
+
+`optional/product-sync.ts` is an optional weekly job that reads the client's product repos and proposes context updates. Files in `optional/` are not loaded. To turn it on, copy it into this folder; see [RUNBOOK.md](../RUNBOOK.md#product-repos-optional).
 
 ## Jobs call skills by name
 
@@ -56,7 +60,7 @@ The prefix keeps the client's jobs apart from stock jobs, so a stock job can be 
      skill: "acme-launch-tracker",
      schedule: "weekly 2 09:00",
      tools: ["quiver.read", "quiver.saveArtifact"],
-     timeoutSec: 600,
+     timeoutSec: 240,
      hosted: true,
      pre: async (ctx) => ({ date: localDate(ctx.now, ctx.timezone) }),
    });
@@ -85,7 +89,7 @@ To copy another stock job from artemis-agent, copy its file here and change ever
 | `skill` | The Quiver skill to load. |
 | `schedule` | `daily HH:MM`, `weekly <0-7> HH:MM` (1 is Monday, 0 and 7 are Sunday), `every <n>m` or `every <n>h`. |
 | `tools` | Tool scopes the skill may use, such as `quiver.read`, `quiver.saveArtifact`, `quiver.saveContent`, `quiver.tasks`, `quiver.metrics`. |
-| `timeoutSec` | The run's time limit. Keep it at 300 or less for Vercel Hobby, 800 or less for Vercel Pro. |
+| `timeoutSec` | The run's time limit. On Vercel, keep it below the plan's function limit, not at it: 260 or less on Hobby (the stock jobs use 240), 760 or less on Pro and Enterprise. `npm run doctor:vercel` warns about a hosted job above that and fails one above the limit itself. |
 | `hosted` | `true` lets it run on Vercel. `false` keeps it to local schedules. |
 | `audience` | Optional. The Quiver audience slug to write for. |
 | `pre` | Optional. Returns facts for the prompt, or `{ skip: "reason" }` to end the run early. |
@@ -99,7 +103,7 @@ A new or changed schedule takes effect after the schedule install runs again:
 - **Vercel:** `npm run schedule:vercel`, then commit `vercel.json` and push.
 - **Local:** `npm run schedule:local`.
 
-On Vercel Hobby, jobs that run more than once a day and jobs with `hosted: false` are left out. See [RUNBOOK.md](../RUNBOOK.md#6-turn-on-schedules).
+On Vercel Hobby, jobs that run more often than every 15 minutes and jobs with `hosted: false` are left out. See [RUNBOOK.md](../RUNBOOK.md#6-turn-on-schedules).
 
 ## Remove a job
 
