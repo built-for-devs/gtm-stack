@@ -21,6 +21,7 @@ This guide takes a new client from nothing to scheduled jobs. Follow the steps i
 [5. Run each job once](#5-run-each-job-once) ·
 [6. Turn on schedules](#6-turn-on-schedules) ·
 [Switching hosts](#switching-hosts) ·
+[+ Treg (optional add-on)](#-treg-optional-add-on) ·
 [7. Bug reporting](#7-bug-reporting) ·
 [8. Updating](#8-updating) ·
 [9. Handing over](#9-handing-over) ·
@@ -163,6 +164,20 @@ Local run logs are in `runs/<job>/<run_id>.jsonl`. To print one:
 npx artemis logs <run_id>
 ```
 
+**Tokens and cost.** Quiver's **Runs** page shows each run's tokens and cost. The local log has every model call. On Vercel there is no `runs/` folder: the same log lines go to the project's **Logs** page, so search there for the run ID.
+
+### What each job needs and makes
+
+The default setup connects **no data sources**. Every step in this runbook works without them. Three of the stock jobs do their full work from Quiver alone. `daily-review` and `weekly-report` are about numbers, so without a data source they say what is missing and do little. To add analytics, Search Console and social data later, see [+ Treg](#-treg-optional-add-on).
+
+| Job | Reads from the Quiver context | Audience | When those sections are empty | With no data sources connected |
+|---|---|---|---|---|
+| `daily-review` | Voice, hypotheses. Also Quiver's metric history, tasks, decisions and the Strategy artifact. | None | It still runs. Nothing in the context is required. | It reviews Quiver's own metric history. With no metrics there either, it ends with a short "nothing new" line, saves no draft and raises no decision. Our first run took 15 seconds and cost about $0.20. |
+| `weekly-report` | Voice, AI visibility. Also metrics, the performance log, the calendar, campaigns, decisions, tasks and the Strategy artifact. | `buyers` (set in `jobs/weekly-report.ts`) | No AI visibility runs: that part says "no run recorded" and the report goes on. No `buyers` audience: see [Troubleshooting](#10-troubleshooting). | No scorecard. The run says it needs an analytics source and a Strategy artifact with measures, and stops there. |
+| `social-pipeline` | Positioning, messaging, voice, proof points, hypotheses, learnings. Also the content calendar, content, research and quotes. | None set. With no audiences in Quiver, it writes for the ICP. | A claim with no source in Quiver is cut. An empty calendar slot is reported as empty, not filled. | Full output: a week of LinkedIn and X drafts saved in Quiver for review, and a "Ship it?" decision. |
+| `context-health` | Positioning, audiences, messaging, competitors, voice, proof points, hypotheses, objections, switching dynamics, learnings, AI visibility. Also proposals, memories, artifacts, research, quotes and competitors. | None | It checks whatever is filled in. | Full output: a report of contradictions, stale facts and duplicates, saved for review, with one decision per fix. On a schedule, a week with nothing serious ends with "nothing new". |
+| `os-health` | No context sections. Reads Quiver's run records, decisions, performance log, artifacts, tasks and memories. | None | Not affected. With no runs or decisions in the last 28 days, it says so and stops. | Full output: a report on failing and noisy jobs and unused skills, with one decision per fix. |
+
 ## 6. Turn on schedules
 
 Choose one host per client: **Vercel** (hosted, nothing needs to stay on) or **local** (a computer the client or you keep on). Do not turn on both, or every job runs twice.
@@ -296,6 +311,30 @@ Turn off the old host before you turn on the new one, so no job runs twice.
 
 1. On the computer that runs the jobs: `npm run schedule:local -- --uninstall`.
 2. Follow [Option A](#option-a-vercel) from step 1.
+
+## + Treg (optional add-on)
+
+Skip this section for the default setup. Add Treg when the client wants `daily-review` and `weekly-report` to read real numbers.
+
+**What it is.** Treg (https://treg.to) is a paid data service. With a Treg token, jobs that ask for analytics, Search Console or social data get it through Treg. Without one, they run without it, as described in [What each job needs and makes](#what-each-job-needs-and-makes).
+
+**What it costs.** Treg is prepaid. Each call is billed at the price Treg lists for it, from the team's credit. A new Treg account gets $1.00 of credit once. When the credit runs out, Treg answers `402`: the job pauses and Quiver gets one decision saying so. Top up in Treg, then run `npm run doctor`, which resumes the job.
+
+**Which jobs get better:**
+
+- `daily-review`: reads analytics, Search Console and social numbers, flags unusual moves and records each number in Quiver.
+- `weekly-report`: fills the weekly scorecard from analytics and Search Console.
+
+The other stock jobs do not use Treg.
+
+**Set it up:**
+
+1. Create a Treg account and team at https://treg.to, and add credit.
+2. Connect the client's own accounts in Treg, such as Google Analytics and Search Console.
+3. Make a token for the agent. A team admin runs `treg org agent-new gtm-stack`, which prints the token once.
+4. Put it in `.env` as `TREG_TOKEN`, or copy it and run `npm run set-secret -- TREG_TOKEN`. `TREG_ORG` is needed only with a personal sign-in token, not an agent token.
+5. On Vercel, add `TREG_TOKEN` to the project's **Environment Variables** and redeploy.
+6. Run `npm run doctor`. The `treg` line shows whether Treg is configured.
 
 ## 7. Bug reporting
 
