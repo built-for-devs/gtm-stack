@@ -208,6 +208,8 @@ It does **not** post to LinkedIn or X or send email. A yes on a social post or a
 
 Vercel's Hobby plan is for personal, non-commercial use. Use Pro for client work.
 
+Enterprise plan: set `ARTEMIS_VERCEL_PLAN=pro`.
+
 **Steps:**
 
 1. In `.env`, set `ARTEMIS_VERCEL_PLAN` (`hobby` or `pro`) and `ARTEMIS_TIMEZONE` to the values the Vercel project will use.
@@ -234,7 +236,7 @@ Vercel's Hobby plan is for personal, non-commercial use. Use Pro for client work
    | Variable | Value |
    |---|---|
    | `ARTEMIS_HOST` | `vercel` |
-   | `CRON_SECRET` | A random string. Make one with `openssl rand -hex 32`. |
+   | `CRON_SECRET` | A random string of 32 or more characters. Make one in `.env` with `npm run set-secret -- CRON_SECRET --generate` (or `openssl rand -hex 32`), and use the same value here. |
    | `QUIVER_MCP_URL` | The workspace MCP URL |
    | `QUIVER_AGENT_KEY` | The agent key |
    | `ANTHROPIC_API_KEY` | The model key (or your provider's key and `ARTEMIS_MODEL_PROVIDER`) |
@@ -244,7 +246,41 @@ Vercel's Hobby plan is for personal, non-commercial use. Use Pro for client work
    Add any other variable from `.env.example` you changed, such as spend caps or `ARTEMIS_BUG_REPORTS`.
 
 6. Click **Deploy**. Vercel runs crons on production deployments only.
-7. In **Settings → Cron Jobs**, check that every job is listed. Click **Run** on `daily-review` to test it, then look for the run in Quiver's **Runs** page. Function logs are under **Logs**.
+7. In **Settings → Cron Jobs**, check that every job is listed. Click **Run** on `carryout` to test it. This is safe: it only acts on decisions people have answered. Then look for the run in Quiver's **Runs** page. Function logs are under **Logs**.
+
+   If you test a job instead and it is refused as `already_ran_today`, Vercel is working: the job already ran today, by hand in step 5.
+
+**From the terminal.** Steps 4 to 6 can also be done with the Vercel CLI (`npm i -g vercel`, then `vercel login`). Run these from the repo's root folder. Replace `<project>` with the Vercel project name, and `client-org/gtm-stack` with the client's repo:
+
+```sh
+vercel project add <project>
+vercel link --yes --project <project>
+git checkout -- .gitignore
+```
+
+`vercel link` adds `.env*` to the end of `.gitignore`. That line comes after the template's `!.env.example`, so it ignores `.env.example` again. `git checkout -- .gitignore` undoes the edit; the template's own rules already ignore `.env`, `.env.local` and `.vercel/`. `vercel link` also writes a `.env.local` with a Vercel token. The agent does not read it, and it stays out of git.
+
+Then add the Production variables. This reads each value from `.env` and sends it on stdin, so no value is printed or ends up in your shell history:
+
+```sh
+printf %s vercel | vercel env add ARTEMIS_HOST production
+for name in CRON_SECRET QUIVER_MCP_URL QUIVER_AGENT_KEY ANTHROPIC_API_KEY ARTEMIS_VERCEL_PLAN ARTEMIS_TIMEZONE; do
+  if grep -q "^$name=" .env; then
+    grep "^$name=" .env | tail -n 1 | cut -d= -f2- | tr -d '\r\n' | vercel env add "$name" production
+  else
+    echo "$name is not in .env: set it first"
+  fi
+done
+```
+
+Add any other variable you changed to the list, such as `ARTEMIS_BUG_REPORTS` or `TREG_TOKEN`. Then connect the repo and deploy:
+
+```sh
+vercel git connect https://github.com/client-org/gtm-stack.git --yes
+vercel deploy --prod
+```
+
+After this, every push to the main branch deploys. Check the result with step 7.
 
 **Keep `public/`.** `vercel.json` sets `outputDirectory` to `public`, which holds only `robots.txt` and `.gitkeep`. It stops Vercel serving the repo root, so the config and job files are never public. Do not delete the folder.
 
