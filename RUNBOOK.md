@@ -304,7 +304,7 @@ Vercel stops the crons on the next production deploy. To stop everything, delete
 1. Copy `jobs/change-pipeline.ts` from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs) into `jobs/`, change its imports to `from "artemis-agent"`, and commit it.
 2. Add these to the Vercel project's **Environment Variables** and redeploy:
    - `DEPLOY_HOOK_SECRET`: 16 or more characters. Make one with `openssl rand -hex 32`.
-   - `ARTEMIS_WATCH_REPOS`: the repos to watch, comma-separated, such as `client-org/website,client-org/docs`.
+   - `ARTEMIS_WATCH_REPOS`: the repos to watch, comma-separated, such as `client-org/website,client-org/docs`. `artemis.config.ts` uses this list only when `DEPLOY_HOOK_SECRET` is set; without the secret, no repo is watched.
    - `GITHUB_TOKEN`: a token that can read those repos.
 3. In each watched repo on GitHub, **Settings → Webhooks → Add webhook**: set **Payload URL** to `https://<project>.vercel.app/api/hooks/deploy`, **Content type** to `application/json`, **Secret** to the same `DEPLOY_HOOK_SECRET`, and pick the events **Pushes**, **Pull requests** and **Deployment statuses**.
 
