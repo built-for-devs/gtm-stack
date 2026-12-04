@@ -16,7 +16,9 @@
     "schedule:vercel": "cross-env ARTEMIS_HOST=vercel artemis schedule install",
     "schedule:local": "cross-env ARTEMIS_HOST=local artemis schedule install",
     "report-bug": "artemis report-bug",
-    "typecheck": "tsc --noEmit"
+    "set-secret": "node scripts/set-secret.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/set-secret.test.mjs"
   },
   "dependencies": {
     "artemis-agent": "github:built-for-devs/artemis-agent#v0.3.1"
