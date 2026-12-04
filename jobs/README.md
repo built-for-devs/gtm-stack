@@ -24,6 +24,10 @@ These are copies of stock jobs from [artemis-agent](https://github.com/built-for
 
 Times are in the config's timezone (`ARTEMIS_TIMEZONE`, default `UTC`).
 
+Each stock job's `timeoutSec` is 300, which fits Vercel Hobby. On Pro or Enterprise you can raise it up to 800.
+
+`optional/product-sync.ts` is an optional weekly job that reads the client's product repos and proposes context updates. Files in `optional/` are not loaded. To turn it on, copy it into this folder; see [RUNBOOK.md](../RUNBOOK.md#product-repos-optional).
+
 ## Jobs call skills by name
 
 A job names its skill with `skill:`. At run time the agent calls Quiver's `get_skill` with that name and gets the skill, the workspace's rubric and the integrations setting from the client's Quiver workspace. No skill text lives in this repo.
@@ -56,7 +60,7 @@ The prefix keeps the client's jobs apart from stock jobs, so a stock job can be 
      skill: "acme-launch-tracker",
      schedule: "weekly 2 09:00",
      tools: ["quiver.read", "quiver.saveArtifact"],
-     timeoutSec: 600,
+     timeoutSec: 300,
      hosted: true,
      pre: async (ctx) => ({ date: localDate(ctx.now, ctx.timezone) }),
    });
@@ -85,7 +89,7 @@ To copy another stock job from artemis-agent, copy its file here and change ever
 | `skill` | The Quiver skill to load. |
 | `schedule` | `daily HH:MM`, `weekly <0-7> HH:MM` (1 is Monday, 0 and 7 are Sunday), `every <n>m` or `every <n>h`. |
 | `tools` | Tool scopes the skill may use, such as `quiver.read`, `quiver.saveArtifact`, `quiver.saveContent`, `quiver.tasks`, `quiver.metrics`. |
-| `timeoutSec` | The run's time limit. Keep it at 300 or less for Vercel Hobby, 800 or less for Vercel Pro. |
+| `timeoutSec` | The run's time limit. Keep it at 300 or less for Vercel Hobby, 800 or less for Vercel Pro and Enterprise. With `ARTEMIS_HOST=vercel`, `npm run doctor` fails a hosted job over the limit. |
 | `hosted` | `true` lets it run on Vercel. `false` keeps it to local schedules. |
 | `audience` | Optional. The Quiver audience slug to write for. |
 | `pre` | Optional. Returns facts for the prompt, or `{ skip: "reason" }` to end the run early. |
@@ -99,7 +103,7 @@ A new or changed schedule takes effect after the schedule install runs again:
 - **Vercel:** `npm run schedule:vercel`, then commit `vercel.json` and push.
 - **Local:** `npm run schedule:local`.
 
-On Vercel Hobby, jobs that run more than once a day and jobs with `hosted: false` are left out. See [RUNBOOK.md](../RUNBOOK.md#6-turn-on-schedules).
+On Vercel Hobby, jobs that run more often than every 15 minutes and jobs with `hosted: false` are left out. See [RUNBOOK.md](../RUNBOOK.md#6-turn-on-schedules).
 
 ## Remove a job
 

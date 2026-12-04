@@ -15,6 +15,7 @@
     "carryout": "artemis carryout",
     "schedule:vercel": "cross-env ARTEMIS_HOST=vercel artemis schedule install",
     "schedule:local": "cross-env ARTEMIS_HOST=local artemis schedule install",
+    "report": "artemis report",
     "report-bug": "artemis report-bug",
     "set-secret": "node scripts/set-secret.mjs",
     "typecheck": "tsc --noEmit",

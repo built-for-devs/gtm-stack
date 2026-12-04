@@ -171,7 +171,7 @@ Local run logs are in `runs/<job>/<run_id>.jsonl`. To print one:
 npx artemis logs <run_id>
 ```
 
-**Tokens and cost.** Quiver's **Runs** page shows each run's tokens and cost. `npm run report` shows spend by job, with tokens. The local log has every model call. On Vercel there is no `runs/` folder: the same log lines go to the project's **Logs** page, so search there for the run ID.
+**Tokens and cost.** Quiver's **Runs** page shows each run's tokens and cost. `npm run report` shows spend by job. The local log has every model call. On Vercel there is no `runs/` folder: the same log lines go to the project's **Logs** page, so search there for the run ID.
 
 ### What each job needs and makes
 

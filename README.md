@@ -11,7 +11,7 @@ The runner is [artemis-agent](https://github.com/built-for-devs/artemis-agent), 
 
 Jobs run on a schedule in one of two ways:
 
-- **Vercel:** hosted cron jobs, nothing to keep running.
+- **Vercel:** Vercel Schedules in the client's timezone, nothing to keep running.
 - **Local:** launchd on macOS or cron on Linux, through `npm run schedule:local`.
 
 ## Quick start
@@ -43,7 +43,8 @@ Then turn on schedules with `npm run schedule:vercel` or `npm run schedule:local
 | `npm run jobs` | Lists the jobs the agent loads. |
 | `npm run run -- <job>` | Runs one job now. Add `--force` to run it again the same day. |
 | `npm run carryout` | Carries out decisions answered yes in Quiver. |
-| `npm run schedule:vercel` | Writes `vercel.json` and `api/` for Vercel crons. |
+| `npm run report` | Shows spend by job, how often people agreed with the agent's recommendations, and the lowest-scoring skills. |
+| `npm run schedule:vercel` | Writes `vercel.json` (Vercel Schedules) and `api/`. |
 | `npm run schedule:local` | Installs launchd (macOS) or cron (Linux) entries. Add `-- --uninstall` to remove them. |
 | `npm run report-bug -- --dry-run` | Prints the bug report the agent would send for the last failed run. |
 | `npm run set-secret -- <VAR>` | Puts a key into `.env` from the clipboard or stdin without showing it. `--check` tests an Anthropic key; `--generate` makes `CRON_SECRET` or `DEPLOY_HOOK_SECRET`. |
