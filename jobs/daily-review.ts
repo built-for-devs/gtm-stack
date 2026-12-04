@@ -5,7 +5,7 @@ export default defineJob({
   skill: "daily-review",
   schedule: "daily 07:30",
   tools: ["quiver.read", "quiver.saveArtifact", "quiver.metrics", "quiver.tasks", "analytics.read", "searchConsole.read", "social.read"],
-  timeoutSec: 300,
+  timeoutSec: 240,
   hosted: true,
   pre: async (ctx) => ({ date: localDate(ctx.now, ctx.timezone) }),
 });

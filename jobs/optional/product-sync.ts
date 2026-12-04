@@ -9,8 +9,8 @@ export default defineJob({
   skill: "product-sync",
   schedule: "weekly 3 06:00",
   tools: ["quiver.read", "quiver.propose", "repo.read"],
-  // Fits Vercel Hobby's 300 s limit. On Pro or Enterprise it may go up to 800.
-  timeoutSec: 300,
+  // Below Vercel Hobby's 300 s limit, with room to finish cleanly. On Pro or Enterprise, use up to about 750.
+  timeoutSec: 240,
   hosted: true,
   pre: (ctx) => {
     const status = productReposStatus(ctx.config);

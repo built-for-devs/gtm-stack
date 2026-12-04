@@ -5,7 +5,7 @@ export default defineJob({
   skill: "social-pipeline",
   schedule: "weekly 4 10:00",
   tools: ["quiver.read", "quiver.saveArtifact", "quiver.saveContent"],
-  timeoutSec: 300,
+  timeoutSec: 240,
   hosted: true,
   pre: async (ctx) => {
     const { weekEnd } = lastFullWeek(ctx.now, ctx.timezone);

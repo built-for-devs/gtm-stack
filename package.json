@@ -10,6 +10,7 @@
   },
   "scripts": {
     "doctor": "artemis doctor",
+    "doctor:vercel": "cross-env ARTEMIS_HOST=vercel artemis doctor",
     "jobs": "artemis jobs",
     "run": "artemis run",
     "carryout": "artemis carryout",
