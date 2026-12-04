@@ -261,7 +261,7 @@ It also prints one `ok vercel carry-out reruns` line. When carry-out reruns a jo
    | Variable | Value |
    |---|---|
    | `ARTEMIS_HOST` | `vercel` |
-   | `CRON_SECRET` | A random string of 32 or more characters. Make one in `.env` with `npm run set-secret -- CRON_SECRET --generate` (or `openssl rand -hex 32`). To paste it here, open `.env` in your editor and copy the text after `CRON_SECRET=` on that line. |
+   | `CRON_SECRET` | The secret you made in step 1 (32 or more characters). To paste it here, open `.env` in your editor and copy the text after `CRON_SECRET=` on that line. |
    | `QUIVER_MCP_URL` | The workspace MCP URL |
    | `QUIVER_AGENT_KEY` | The agent key |
    | `ANTHROPIC_API_KEY` | The model key (or your provider's key and `ARTEMIS_MODEL_PROVIDER`) |
