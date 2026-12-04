@@ -70,7 +70,7 @@ Open `.env` in an editor. `.env` is gitignored. Never commit it.
 npm run set-secret -- QUIVER_AGENT_KEY
 ```
 
-`set-secret` reads the key from your clipboard (or from stdin when you pipe it in, or from a hidden prompt), checks that it looks like that kind of key, writes it into `.env` and prints only the length and where the value came from, such as `QUIVER_AGENT_KEY set (52 chars, from clipboard)`. On macOS and Linux, `.env` is then readable only by you (mode 600). For a variable it can't check, such as a secret you made yourself, it asks at a hidden prompt rather than read the clipboard. On macOS it clears the clipboard once the key is saved. It works before `npm install`. Add `--check` to `ANTHROPIC_API_KEY` to test the key with Anthropic before it is saved. Use `--generate` for `CRON_SECRET` and `DEPLOY_HOOK_SECRET` to make a random value.
+`set-secret` reads the key from your clipboard (or from stdin when you pipe it in, or from a hidden prompt), checks that it looks like that kind of key, writes it into `.env` and prints only the length and where the value came from, such as `QUIVER_AGENT_KEY set (52 chars, from clipboard)`. On macOS and Linux, `.env` is then readable only by you (mode 600). For a variable it can't check, such as a secret you made yourself, it asks at a hidden prompt rather than read the clipboard when you run it in a terminal. Run by an agent, with no terminal, it reads the clipboard and says so. On macOS it clears the clipboard once the key is saved. It works before `npm install`. Add `--check` to `ANTHROPIC_API_KEY` to test the key with Anthropic before it is saved. Use `--generate` for `CRON_SECRET` and `DEPLOY_HOOK_SECRET` to make a random value.
 
 Pick a short lowercase prefix for the client, such as `acme`. Custom jobs for this client are named `jobs/<prefix>-<name>.ts`. See [jobs/README.md](jobs/README.md#naming-custom-jobs).
 
@@ -225,7 +225,11 @@ It also prints one `ok vercel carry-out reruns` line. When carry-out reruns a jo
 
 **Steps:**
 
-1. In `.env`, set `ARTEMIS_VERCEL_PLAN` (`hobby`, `pro` or `enterprise`) and `ARTEMIS_TIMEZONE` to the values the Vercel project will use.
+1. In `.env`, set `ARTEMIS_VERCEL_PLAN` (`hobby`, `pro` or `enterprise`) and `ARTEMIS_TIMEZONE` to the values the Vercel project will use. Then make the cron secret, which step 2 checks and step 5 copies into Vercel:
+
+   ```sh
+   npm run set-secret -- CRON_SECRET --generate
+   ```
 2. Write the Vercel host files and check the output:
 
    ```sh
@@ -451,7 +455,7 @@ Skip this section for the default setup. Connect the client's code repos when yo
 
 Without `GITHUB_TOKEN`, `product-sync` skips and says why, and the other jobs run as before.
 
-**How much it covers.** `product-sync` ships with `timeoutSec: 240` for Hobby, which is enough for about one or two repos a run. For more repos, use Pro or Enterprise and raise its `timeoutSec` up to 760. Each run looks back 7 days for releases. If a week's run is missed or fails, that week's releases are not picked up by a later run; run it by hand with `npm run run -- product-sync --force` the same week.
+**How much it covers.** `product-sync` ships with `timeoutSec: 240` for Hobby, which should cover a few repos a run. That is an estimate, not measured. If its runs stop early, list fewer repos, or use Pro or Enterprise and raise its `timeoutSec` up to 760. Each run looks back 7 days for releases. If a week's run is missed or fails, that week's releases are not picked up by a later run; run it by hand with `npm run run -- product-sync --force` the same week.
 
 ## 7. Bug reporting
 
