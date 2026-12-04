@@ -406,6 +406,8 @@ npm run report-bug -- --dry-run
 
 `doctor` shows the mode and whether the Quiver workspace accepts reports. `report-bug --dry-run` prints exactly what would be sent for the last failed local run, and sends nothing.
 
+**On Vercel.** `report-bug --dry-run` reads the local `runs/` logs, so it can't see Vercel runs. Open the Vercel project's **Logs** and search for the run ID: a `bug.blocked` line means a report was captured but blocked by the leak scan, and it names the rule that matched. In ask mode, a report that passed shows up in Quiver's **Decisions** page. Tokens and cost per run show in Quiver's **Runs** page.
+
 ## 8. Updating
 
 The agent is pinned to a release tag in `package.json`:
@@ -482,7 +484,7 @@ Start with `npm run doctor`. Every `FAIL` line names the service and the check.
 | A run is refused as `already_ran_today` | It already ran today. Add `--force` to run it by hand again. |
 | A run is refused as `locked` | Another run of the job is in progress. Wait for it to finish. |
 | A run is refused as `paused`, or a job shows `failed: auth <service>` | Fix that service's key, then run `npm run doctor`, which resumes the job when the key works. |
-| A run stops on missing sections, such as `audiences.buyers` | The Quiver context lacks what the skill reads. Fill it in Quiver, or change the job's `audience` to a slug the workspace has. |
+| A job's `audience`, such as `buyers`, is not in the workspace | The run does not stop. When the workspace has no audiences, the run writes for the ICP instead. Add the audience in Quiver, or change the job's `audience` to a slug the workspace has. |
 | A run fails with `spend cap reached` | Raise `ARTEMIS_SPEND_PER_JOB_USD` or `ARTEMIS_SPEND_PER_DAY_USD`, or wait for the next day. |
 | `POST /api/hooks/deploy` answers `503` | The deploy hook is off: `DEPLOY_HOOK_SECRET` is not set. See [the deploy hook](#option-a-vercel). A `401` means the webhook's secret does not match. |
 | A job never runs on Vercel | Check **Settings → Cron Jobs**. On Hobby, jobs that run more than once a day and `hosted: false` jobs are left out. Check `CRON_SECRET` is set; without it every cron call is rejected. |

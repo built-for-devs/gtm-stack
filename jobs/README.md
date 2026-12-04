@@ -18,9 +18,9 @@ This prints the config file and jobs folder in use, then one line per job.
 | `context-health` | `context-health` | `weekly 5 15:00` (Friday) | Quiver |
 | `os-health` | `os-health` | `weekly 5 16:00` (Friday) | Quiver |
 
-These are copies of stock jobs from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs), with their imports changed to `from "artemis-agent"`. None of them needs a connector key. Jobs that ask for `analytics.read`, `searchConsole.read` or `social.read` get that data only when `TREG_TOKEN` is set, and run without it otherwise.
+These are copies of stock jobs from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs), with their imports changed to `from "artemis-agent"`. None of them needs a connector key. Jobs that ask for `analytics.read`, `searchConsole.read` or `social.read` get that data only when `TREG_TOKEN` is set, and run without it otherwise. What each job reads and makes, with and without data, is in [RUNBOOK.md](../RUNBOOK.md#what-each-job-needs-and-makes).
 
-`weekly-report` writes for the audience `buyers`. Change `audience` to a slug from the client's Quiver workspace. Removing the line works only when the workspace has exactly one audience; with several, the run stops and names the missing audience.
+`weekly-report` writes for the audience `buyers`. Change `audience` to a slug from the client's Quiver workspace. When the workspace has no audiences, the run writes for the ICP instead. When the workspace has audiences but not that one, the run goes on without an audience. It does not stop.
 
 Times are in the config's timezone (`ARTEMIS_TIMEZONE`, default `UTC`).
 
