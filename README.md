@@ -40,6 +40,7 @@ Then turn on schedules with `npm run schedule:vercel` or `npm run schedule:local
 | Script | What it does |
 |---|---|
 | `npm run doctor` | Checks the config, Quiver, model keys, skills and host tooling. |
+| `npm run doctor:vercel` | The same checks as Vercel runs them (`ARTEMIS_HOST=vercel`), including `CRON_SECRET` and job timeouts against the plan. |
 | `npm run jobs` | Lists the jobs the agent loads. |
 | `npm run run -- <job>` | Runs one job now. Add `--force` to run it again the same day. |
 | `npm run carryout` | Carries out decisions answered yes in Quiver. |
@@ -47,7 +48,7 @@ Then turn on schedules with `npm run schedule:vercel` or `npm run schedule:local
 | `npm run schedule:vercel` | Writes `vercel.json` (Vercel Schedules) and `api/`. |
 | `npm run schedule:local` | Installs launchd (macOS) or cron (Linux) entries. Add `-- --uninstall` to remove them. |
 | `npm run report-bug -- --dry-run` | Prints the bug report the agent would send for the last failed run. |
-| `npm run set-secret -- <VAR>` | Puts a key into `.env` from the clipboard or stdin without showing it. `--check` tests an Anthropic key; `--generate` makes `CRON_SECRET` or `DEPLOY_HOOK_SECRET`. |
+| `npm run set-secret -- <VAR>` | Puts a key into `.env` from the clipboard, stdin or a hidden prompt without showing it, and says which it used. `--check` tests an Anthropic key; `--generate` makes `CRON_SECRET` or `DEPLOY_HOOK_SECRET`. |
 | `npm run typecheck` | Type checks the config and jobs. |
 | `npm test` | Runs the tests for the repo's own scripts. |
 

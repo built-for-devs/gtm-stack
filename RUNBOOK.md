@@ -2,7 +2,7 @@
 
 This guide takes a new client from nothing to scheduled jobs. Follow the steps in order. Each command runs from the root of the client's copy of this repo unless the step says otherwise.
 
-> **Setting this up with an AI coding agent?** Never paste keys into the chat. Copy the key, then run `npm run set-secret -- QUIVER_AGENT_KEY` yourself (or let the agent run it: it reads your clipboard and prints only the length). The agent never needs to see a key.
+> **Setting this up with an AI coding agent?** Never paste keys into the chat. Copy the key, then run `npm run set-secret -- QUIVER_AGENT_KEY` yourself (or let the agent run it: it reads your clipboard and prints only the length). The agent never needs to see a key. Also deny the agent read access to `.env` in its permissions. In Claude Code, add `"Read(./.env)"` and `"Read(./.env.*)"` to `permissions.deny` in `.claude/settings.json`.
 
 **You need:**
 
@@ -70,7 +70,7 @@ Open `.env` in an editor. `.env` is gitignored. Never commit it.
 npm run set-secret -- QUIVER_AGENT_KEY
 ```
 
-`set-secret` reads the key from your clipboard (or from stdin when you pipe it in, or from a hidden prompt), checks that it looks like that kind of key, writes it into `.env` (readable only by you) and prints only `QUIVER_AGENT_KEY set (N chars)`. On macOS it clears the clipboard after reading it. It works before `npm install`. Add `--check` to `ANTHROPIC_API_KEY` to test the key with Anthropic before it is saved. Use `--generate` for `CRON_SECRET` and `DEPLOY_HOOK_SECRET` to make a random value.
+`set-secret` reads the key from your clipboard (or from stdin when you pipe it in, or from a hidden prompt), checks that it looks like that kind of key, writes it into `.env` and prints only the length and where the value came from, such as `QUIVER_AGENT_KEY set (52 chars, from clipboard)`. On macOS and Linux, `.env` is then readable only by you (mode 600). For a variable it can't check, such as a secret you made yourself, it asks at a hidden prompt rather than read the clipboard. On macOS it clears the clipboard once the key is saved. It works before `npm install`. Add `--check` to `ANTHROPIC_API_KEY` to test the key with Anthropic before it is saved. Use `--generate` for `CRON_SECRET` and `DEPLOY_HOOK_SECRET` to make a random value.
 
 Pick a short lowercase prefix for the client, such as `acme`. Custom jobs for this client are named `jobs/<prefix>-<name>.ts`. See [jobs/README.md](jobs/README.md#naming-custom-jobs).
 
@@ -179,7 +179,7 @@ The default setup connects **no data sources**. Every step in this runbook works
 
 | Job | Reads from the Quiver context | Audience | When those sections are empty | With no data sources connected |
 |---|---|---|---|---|
-| `daily-review` | Voice, hypotheses. Also Quiver's metric history, tasks, decisions and the Strategy artifact. | None | It still runs. Nothing in the context is required. | It reviews Quiver's own metric history. With no metrics there either, it ends with a short "nothing new" line, saves no draft and raises no decision. Our first run took 15 seconds and cost about $0.20. |
+| `daily-review` | Voice, hypotheses. Also Quiver's metric history, tasks, decisions and the Strategy artifact. | None | It still runs. Nothing in the context is required. | It reviews Quiver's own metric history. With no metrics there either, it ends with a short "nothing new" line, saves no draft and raises no decision. A first run on a new workspace took 15 seconds and cost about $0.20. |
 | `weekly-report` | Voice, AI visibility. Also metrics, the performance log, the calendar, campaigns, decisions, tasks and the Strategy artifact. | `buyers` (set in `jobs/weekly-report.ts`) | No AI visibility runs: that part says "no run recorded" and the report goes on. No `buyers` audience: see [Troubleshooting](#10-troubleshooting). | No scorecard. The run says it needs an analytics source and a Strategy artifact with measures, and stops there. |
 | `social-pipeline` | Positioning, messaging, voice, proof points, hypotheses, learnings. Also the content calendar, content, research and quotes. | None set. With no audiences in Quiver, it writes for the ICP. | A claim with no source in Quiver is cut. An empty calendar slot is reported as empty, not filled. | Full output: a week of LinkedIn and X drafts saved in Quiver for review, and a "Ship it?" decision. |
 | `context-health` | Positioning, audiences, messaging, competitors, voice, proof points, hypotheses, objections, switching dynamics, learnings, AI visibility. Also proposals, memories, artifacts, research, quotes and competitors. | None | It checks whatever is filled in. | Full output: a report of contradictions, stale facts and duplicates, saved for review, with one decision per fix. On a schedule, a week with nothing serious ends with "nothing new". |
@@ -217,7 +217,7 @@ It does **not** post to LinkedIn or X or send email. A yes on a social post or a
 
 Vercel's Hobby plan is for personal, non-commercial use. Use Pro for client work. Enterprise: use `enterprise` (it gets Pro's limits).
 
-Each hosted job's `timeoutSec` must fit the plan's function length, or Vercel cuts a long run off. The stock jobs ship with 300 seconds, which fits every plan. On Pro or Enterprise you can raise a job's `timeoutSec` up to 800. With `ARTEMIS_HOST=vercel`, `doctor` fails a job that doesn't fit (`FAIL vercel job timeouts`).
+**Job timeouts.** Each hosted job's `timeoutSec` must sit below the plan's function length, not at it. Vercel stops the function at the limit, so a job that uses all of it is cut off before it can save its result and close the run. Use 240 or less on Hobby, and up to about 750 on Pro and Enterprise. The stock jobs ship with 240 seconds for Hobby. On Pro or Enterprise, raise `timeoutSec` in `jobs/*.ts` to about 750, especially for `social-pipeline`: when its first draft scores low it writes a second one, and that makes the run longer. `npm run doctor:vercel` fails a job over the limit (`FAIL vercel job timeouts`).
 
 **Steps:**
 
@@ -230,6 +230,14 @@ Each hosted job's `timeoutSec` must fit the plan's function length, or Vercel cu
    ```
 
    This writes `vercel.json` (one Vercel Schedule per job plus carry-out, named `artemis-<job>`, in `ARTEMIS_TIMEZONE`), `api/cron/[job].js` and `api/hooks/deploy.js`. Each schedule calls the job's route with `GET`, and Vercel sends `CRON_SECRET` with it as a Bearer token. The template ships these files written for `UTC` and `hobby`, so rerun this whenever the timezone, plan or jobs change.
+
+   Then run the checks as Vercel will see them. This sets `ARTEMIS_HOST=vercel` for the one command, and checks `CRON_SECRET` and each job's timeout against the plan:
+
+   ```sh
+   npm run doctor:vercel
+   ```
+
+   Fix any `FAIL` line before you go on.
 
 3. Commit and push:
 
@@ -245,7 +253,7 @@ Each hosted job's `timeoutSec` must fit the plan's function length, or Vercel cu
    | Variable | Value |
    |---|---|
    | `ARTEMIS_HOST` | `vercel` |
-   | `CRON_SECRET` | A random string of 32 or more characters. Make one in `.env` with `npm run set-secret -- CRON_SECRET --generate` (or `openssl rand -hex 32`), and use the same value here. |
+   | `CRON_SECRET` | A random string of 32 or more characters. Make one in `.env` with `npm run set-secret -- CRON_SECRET --generate` (or `openssl rand -hex 32`). To paste it here, open `.env` in your editor and copy the text after `CRON_SECRET=` on that line. |
    | `QUIVER_MCP_URL` | The workspace MCP URL |
    | `QUIVER_AGENT_KEY` | The agent key |
    | `ANTHROPIC_API_KEY` | The model key (or your provider's key and `ARTEMIS_MODEL_PROVIDER`) |
@@ -275,7 +283,7 @@ git checkout -- .gitignore
 
 `vercel link` adds `.env*` to the end of `.gitignore`. That line comes after the template's `!.env.example`, so it ignores `.env.example` again. `git checkout -- .gitignore` undoes the edit; the template's own rules already ignore `.env`, `.env.local` and `.vercel/`. `vercel link` also writes a `.env.local` with a Vercel token. The agent does not read it, and it stays out of git.
 
-Then add the Production variables. This reads each value from `.env` and sends it on stdin, so no value is printed or ends up in your shell history:
+Then add the Production variables. This reads each value from `.env` and sends it on stdin, so no value is printed or ends up in your shell history. It needs a POSIX shell: macOS, Linux, or Git Bash or WSL on Windows. In PowerShell, add the variables in the dashboard (step 5) instead:
 
 ```sh
 printf %s vercel | vercel env add ARTEMIS_HOST production
@@ -303,7 +311,9 @@ Vercel picks the Node.js version from `engines.node` in `package.json`. If a dep
 
 Schedules run in `ARTEMIS_TIMEZONE`, daylight saving included. Rerun steps 2 and 3 only when the jobs, the plan or the timezone change.
 
-**Turn off Vercel schedules.** To stop every schedule but keep the project, remove the schedules and function files the install wrote, then commit and push:
+#### Turn off Vercel schedules
+
+To stop every schedule but keep the project, remove the schedules and function files the install wrote, then commit and push:
 
 ```sh
 npm run schedule:vercel -- --uninstall
@@ -314,11 +324,13 @@ git push
 
 Vercel stops the schedules on the next production deploy. To stop everything, delete the project instead: in Vercel, open the project, **Settings → General**, **Delete Project**.
 
-**The deploy hook.** The install also writes `api/hooks/deploy.js`, the route `POST /api/hooks/deploy`. A GitHub webhook can call it when the client merges or deploys, and it runs the job whose `webhook` is `"deploy"` (the `change-pipeline` job from artemis-agent). It checks the `X-Hub-Signature-256` header against `DEPLOY_HOOK_SECRET`. It answers `503` while `DEPLOY_HOOK_SECRET` is not set, so it stays off by default. With the secret set, a missing or wrong signature gets `401`. To turn it on:
+#### The deploy hook
 
-1. Copy `jobs/change-pipeline.ts` from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs) into `jobs/`, change its imports to `from "artemis-agent"`, and commit it.
+The install also writes `api/hooks/deploy.js`, the route `POST /api/hooks/deploy`. A GitHub webhook can call it when the client merges or deploys, and it runs the job whose `webhook` is `"deploy"` (the `change-pipeline` job from artemis-agent). It checks the `X-Hub-Signature-256` header against `DEPLOY_HOOK_SECRET`. It answers `503` while `DEPLOY_HOOK_SECRET` is not set, so it stays off by default. With the secret set, a missing or wrong signature gets `401`. To turn it on:
+
+1. Copy `jobs/change-pipeline.ts` from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs) into `jobs/`, change its imports to `from "artemis-agent"`, and set its `timeoutSec` below the plan's function limit: `240` on Hobby, up to about `750` on Pro and Enterprise. It ships with 600, and the deploy hook runs it on Vercel even though it is `hosted: false`, so Vercel would cut a long run off. Commit it.
 2. Add these to the Vercel project's **Environment Variables** and redeploy:
-   - `DEPLOY_HOOK_SECRET`: 16 or more characters. Make one with `openssl rand -hex 32`.
+   - `DEPLOY_HOOK_SECRET`: 16 or more characters; 32 or more is better. Make one with `npm run set-secret -- DEPLOY_HOOK_SECRET --generate` (or `openssl rand -hex 32`) and copy it from the `DEPLOY_HOOK_SECRET=` line in `.env`.
    - `ARTEMIS_WATCH_REPOS`: the repos to watch, comma-separated, such as `client-org/website,client-org/docs`. If watched repos are set but `DEPLOY_HOOK_SECRET` is not, `doctor` warns that the hook is off.
    - `GITHUB_TOKEN`: a token that can read those repos.
 3. In each watched repo on GitHub, **Settings → Webhooks → Add webhook**: set **Payload URL** to `https://<project>.vercel.app/api/hooks/deploy`, **Content type** to `application/json`, **Secret** to the same `DEPLOY_HOOK_SECRET`, and pick the events **Pushes**, **Pull requests** and **Deployment statuses**.
@@ -364,7 +376,7 @@ Turn off the old host before you turn on the new one, so no job runs twice.
 
 **Vercel to local:**
 
-1. Turn off the Vercel schedules and push, as in [Turn off Vercel schedules](#option-a-vercel), or delete the Vercel project.
+1. Turn off the Vercel schedules and push, as in [Turn off Vercel schedules](#turn-off-vercel-schedules), or delete the Vercel project.
 2. On the computer that will run the jobs, make `.env` as in step 1, do step 4, then `npm run schedule:local`.
 
 **Local to Vercel:**
@@ -404,14 +416,16 @@ Skip this section for the default setup. Connect the client's code repos when yo
 
 **Weekly updates with `product-sync`.** The optional `product-sync` job reads each product repo's README, docs and the past week's releases every Wednesday at 06:00, and proposes context updates, such as a new proof point or a stale claim to correct. A person accepts or rejects each one in Quiver; the agent never changes context itself.
 
-1. Create a fine-grained GitHub token (**Settings → Developer settings → Personal access tokens → Fine-grained tokens**). Give it access to only the product repos, with these repository permissions, all read-only: **Contents**, **Pull requests** and **Metadata**.
+1. Create a fine-grained GitHub token (**Settings → Developer settings → Personal access tokens → Fine-grained tokens**). A fine-grained token covers repos of one owner, and the agent takes one `GITHUB_TOKEN`, so keep every product repo under one owner (the client's organization). Give it access to only the product repos, with these repository permissions, all read-only: **Contents**, **Pull requests** and **Metadata**.
 2. Copy it and run:
 
    ```sh
    npm run set-secret -- GITHUB_TOKEN
    ```
 
-3. In `.env`, set `ARTEMIS_PRODUCT_REPOS` to the repos, comma-separated: `client-org/api,client-org/docs`. Set `ARTEMIS_PRODUCT_SITES` to the client's own domains, such as `acme.dev`; a job that reads repos may fetch pages only on these.
+3. In `.env`, set `ARTEMIS_PRODUCT_REPOS` to the repos, comma-separated: `client-org/api,client-org/docs`.
+
+   `product-sync` doesn't need `ARTEMIS_PRODUCT_SITES`. Set it only for a job that reads repos and also fetches pages, such as `agent-readiness`: it lists the client's own domains (`acme.dev`), the only sites such a job may fetch. Leave it unset otherwise. A value that isn't a domain the client owns, such as `vercel.app`, makes the config invalid and stops every job.
 4. Turn on the job:
 
    ```sh
@@ -427,11 +441,13 @@ Skip this section for the default setup. Connect the client's code repos when yo
    npm run run -- product-sync
    ```
 
-6. On Vercel, add `GITHUB_TOKEN`, `ARTEMIS_PRODUCT_REPOS` and `ARTEMIS_PRODUCT_SITES` to the project's **Environment Variables**, then run `npm run schedule:vercel`, commit `jobs/product-sync.ts`, `vercel.json` and `api`, and push. Locally, run `npm run schedule:local`.
+6. On Vercel, add `GITHUB_TOKEN` and `ARTEMIS_PRODUCT_REPOS` (and `ARTEMIS_PRODUCT_SITES` if you set it) to the project's **Environment Variables**, then run `npm run schedule:vercel`, commit `jobs/product-sync.ts`, `vercel.json` and `api`, and push. Locally, run `npm run schedule:local`.
 
 **What is sent to the model provider.** The text of every file, pull request and release the model reads from those repos is sent to the client's model provider as part of the run, with anything shaped like a credential stripped first. Only the repos in `ARTEMIS_PRODUCT_REPOS` (and any watched repos) can be read. The agent never reads anything under `.github/`, `.env` files, or key and secret files such as `*.pem`, `*.key` and `id_rsa*`. Run logs record tool names and sizes, never repo text. Quiver gets only the proposals and the run summary.
 
 Without `GITHUB_TOKEN`, `product-sync` skips and says why, and the other jobs run as before.
+
+**How much it covers.** `product-sync` ships with `timeoutSec: 240` for Hobby, which is enough for about one or two repos a run. For more repos, use Pro or Enterprise and raise its `timeoutSec` to about 750. Each run looks back 7 days for releases. If a week's run is missed or fails, that week's releases are not picked up by a later run; run it by hand with `npm run run -- product-sync --force` the same week.
 
 ## 7. Bug reporting
 
@@ -542,11 +558,11 @@ Start with `npm run doctor`. Every `WARN` and `FAIL` line names the service, wha
 | `WARN context job audiences: ...` | A job names an audience the workspace doesn't have, such as `buyers`. The run does not stop. When the workspace has no audiences, it writes for the ICP instead. Add the audience in Quiver → Context, or change the job's `audience`. |
 | `WARN context sections the jobs read: ...` | A section a job's skill reads is empty. The job runs, but its output is thinner. Fill it in under Quiver → Context. See [What each job needs and makes](#what-each-job-needs-and-makes). |
 | A run fails with `spend cap reached` | Raise `ARTEMIS_SPEND_PER_JOB_USD` or `ARTEMIS_SPEND_PER_DAY_USD`, or wait for the next day. |
-| `POST /api/hooks/deploy` answers `503` | The deploy hook is off: `DEPLOY_HOOK_SECRET` is not set. Set it (16+ characters) and redeploy. See [the deploy hook](#option-a-vercel). |
+| `POST /api/hooks/deploy` answers `503` | The deploy hook is off: `DEPLOY_HOOK_SECRET` is not set. Set it (16+ characters) and redeploy. See [the deploy hook](#the-deploy-hook). |
 | `POST /api/hooks/deploy` answers `401` | The secret is set, but the webhook's signature is missing or doesn't match it. Set the same `DEPLOY_HOOK_SECRET` as the GitHub webhook's **Secret**. |
 | `WARN webhook deploy hook secret: ...` | `ARTEMIS_WATCH_REPOS` is set but `DEPLOY_HOOK_SECRET` is not, so the hook answers `503`. Set the secret, or remove the watched repos. |
-| `FAIL vercel job timeouts: ...` | A hosted job's `timeoutSec` is longer than the plan's function limit (300 s on Hobby, 800 s on Pro and Enterprise). Lower it, or set `ARTEMIS_VERCEL_PLAN` to the plan the team is on. |
-| `WARN` or `FAIL vercel CRON_SECRET: ...` | `FAIL`: it's empty or a placeholder such as `undefined`. `WARN`: shorter than 32 characters, or not set where doctor runs. Make one with `npm run set-secret -- CRON_SECRET --generate`, set the same value in the Vercel project and redeploy. |
+| `FAIL vercel job timeouts: ...` | A hosted job's `timeoutSec` is longer than the plan's function limit (300 s on Hobby, 800 s on Pro and Enterprise). Set it below the limit: 240 or less on Hobby, up to about 750 on Pro and Enterprise. Or set `ARTEMIS_VERCEL_PLAN` to the plan the team is on. Check again with `npm run doctor:vercel`. |
+| `WARN` or `FAIL vercel CRON_SECRET: ...` | `FAIL`: it's empty or a placeholder such as `undefined`. `WARN`: shorter than 32 characters, or not set where doctor runs (`npm run doctor:vercel` reads it from `.env`). Make one with `npm run set-secret -- CRON_SECRET --generate`, set the same value in the Vercel project and redeploy. |
 | `WARN carryout carry-out interval: ...` | `ARTEMIS_CARRYOUT_EVERY_MINUTES` is below 11, so 11 is used. Set it to 11 or more. |
 | `WARN github product repos: ...` | `ARTEMIS_PRODUCT_REPOS` is set but `GITHUB_TOKEN` is not, so the repos can't be read. Other jobs are not affected. See [Product repos](#product-repos-optional). |
 | `WARN host launchctl found` or `crontab found` | Only needed for local schedules. Ignore it on a machine that doesn't run them. |
