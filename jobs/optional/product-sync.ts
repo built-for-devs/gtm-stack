@@ -9,7 +9,8 @@ export default defineJob({
   skill: "product-sync",
   schedule: "weekly 3 06:00",
   tools: ["quiver.read", "quiver.propose", "repo.read"],
-  // Below Vercel Hobby's 300 s limit, with room to finish cleanly. On Pro or Enterprise, use up to about 750.
+  // Within Vercel Hobby's 300 s limit less the 40 s the agent keeps to finish cleanly (260).
+  // On Pro or Enterprise, use up to 760.
   timeoutSec: 240,
   hosted: true,
   pre: (ctx) => {

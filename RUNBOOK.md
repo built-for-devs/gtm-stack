@@ -217,7 +217,11 @@ It does **not** post to LinkedIn or X or send email. A yes on a social post or a
 
 Vercel's Hobby plan is for personal, non-commercial use. Use Pro for client work. Enterprise: use `enterprise` (it gets Pro's limits).
 
-**Job timeouts.** Each hosted job's `timeoutSec` must sit below the plan's function length, not at it. Vercel stops the function at the limit, so a job that uses all of it is cut off before it can save its result and close the run. Use 240 or less on Hobby, and up to about 750 on Pro and Enterprise. The stock jobs ship with 240 seconds for Hobby. On Pro or Enterprise, raise `timeoutSec` in `jobs/*.ts` to about 750, especially for `social-pipeline`: when its first draft scores low it writes a second one, and that makes the run longer. `npm run doctor:vercel` fails a job over the limit (`FAIL vercel job timeouts`).
+**Job timeouts.** Vercel stops a function at the plan's limit, with no chance to report back. So the agent gives each run a deadline: the job's `timeoutSec` or 40 seconds before the limit, whichever comes first, counted from when Vercel started the function. It keeps those 40 seconds to save what it has and close the run. When time runs short, it skips the redraft or review, keeps its best draft and adds a note.
+
+Set each hosted job's `timeoutSec` to the limit less 40 seconds or lower: 260 on Hobby, 760 on Pro and Enterprise. The stock jobs ship with 240 for Hobby. On Pro or Enterprise, raise `timeoutSec` in `jobs/*.ts` up to 760, especially for `social-pipeline`: when its first draft scores low it writes a second one, which makes the run longer. `npm run doctor:vercel` warns about a job above 260 on Hobby (760 on Pro and Enterprise) and fails one above the limit itself (`WARN` or `FAIL vercel job timeouts`).
+
+It also prints one `ok vercel carry-out reruns` line. When carry-out reruns a job (for an answered decision), it starts the rerun only when the cycle has the job's `timeoutSec` free, and it is sure of time to record the rerun only when `timeoutSec` is 170 or lower on Hobby (670 on Pro and Enterprise). The line lists the jobs above that. With the stock 240-second jobs on Hobby it lists all five. That is not a problem: their reruns run when a cycle has the time, and otherwise wait for the next cycle.
 
 **Steps:**
 
@@ -328,7 +332,7 @@ Vercel stops the schedules on the next production deploy. To stop everything, de
 
 The install also writes `api/hooks/deploy.js`, the route `POST /api/hooks/deploy`. A GitHub webhook can call it when the client merges or deploys, and it runs the job whose `webhook` is `"deploy"` (the `change-pipeline` job from artemis-agent). It checks the `X-Hub-Signature-256` header against `DEPLOY_HOOK_SECRET`. It answers `503` while `DEPLOY_HOOK_SECRET` is not set, so it stays off by default. With the secret set, a missing or wrong signature gets `401`. To turn it on:
 
-1. Copy `jobs/change-pipeline.ts` from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs) into `jobs/`, change its imports to `from "artemis-agent"`, and set its `timeoutSec` below the plan's function limit: `240` on Hobby, up to about `750` on Pro and Enterprise. It ships with 600, and the deploy hook runs it on Vercel even though it is `hosted: false`, so Vercel would cut a long run off. Commit it.
+1. Copy `jobs/change-pipeline.ts` from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs) into `jobs/`, change its imports to `from "artemis-agent"`, and set its `timeoutSec` below the plan's function limit: `240` on Hobby, up to `760` on Pro and Enterprise. It ships with 600, and the deploy hook runs it on Vercel even though it is `hosted: false`. `doctor` doesn't check `hosted: false` jobs, so a long run would be stopped early. Commit it.
 2. Add these to the Vercel project's **Environment Variables** and redeploy:
    - `DEPLOY_HOOK_SECRET`: 16 or more characters; 32 or more is better. Make one with `npm run set-secret -- DEPLOY_HOOK_SECRET --generate` (or `openssl rand -hex 32`) and copy it from the `DEPLOY_HOOK_SECRET=` line in `.env`.
    - `ARTEMIS_WATCH_REPOS`: the repos to watch, comma-separated, such as `client-org/website,client-org/docs`. If watched repos are set but `DEPLOY_HOOK_SECRET` is not, `doctor` warns that the hook is off.
@@ -447,7 +451,7 @@ Skip this section for the default setup. Connect the client's code repos when yo
 
 Without `GITHUB_TOKEN`, `product-sync` skips and says why, and the other jobs run as before.
 
-**How much it covers.** `product-sync` ships with `timeoutSec: 240` for Hobby, which is enough for about one or two repos a run. For more repos, use Pro or Enterprise and raise its `timeoutSec` to about 750. Each run looks back 7 days for releases. If a week's run is missed or fails, that week's releases are not picked up by a later run; run it by hand with `npm run run -- product-sync --force` the same week.
+**How much it covers.** `product-sync` ships with `timeoutSec: 240` for Hobby, which is enough for about one or two repos a run. For more repos, use Pro or Enterprise and raise its `timeoutSec` up to 760. Each run looks back 7 days for releases. If a week's run is missed or fails, that week's releases are not picked up by a later run; run it by hand with `npm run run -- product-sync --force` the same week.
 
 ## 7. Bug reporting
 
@@ -481,7 +485,7 @@ npm run report-bug -- --dry-run
 The agent is pinned to a release tag in `package.json`:
 
 ```json
-"artemis-agent": "github:built-for-devs/artemis-agent#v0.4.0"
+"artemis-agent": "github:built-for-devs/artemis-agent#v0.4.1"
 ```
 
 To update:
@@ -489,13 +493,13 @@ To update:
 1. Read the release notes for the new tag, for example:
 
    ```sh
-   gh release view v0.4.0 --repo built-for-devs/artemis-agent
+   gh release view v0.4.1 --repo built-for-devs/artemis-agent
    ```
 
 2. Install the new tag. This updates both `package.json` and `package-lock.json`. Editing the tag in `package.json` and running a plain `npm install` keeps the old version, because the lockfile pins it:
 
    ```sh
-   npm install "artemis-agent@github:built-for-devs/artemis-agent#v0.4.0"
+   npm install "artemis-agent@github:built-for-devs/artemis-agent#v0.4.1"
    npm run jobs
    npm run typecheck
    npm run doctor
@@ -561,7 +565,10 @@ Start with `npm run doctor`. Every `WARN` and `FAIL` line names the service, wha
 | `POST /api/hooks/deploy` answers `503` | The deploy hook is off: `DEPLOY_HOOK_SECRET` is not set. Set it (16+ characters) and redeploy. See [the deploy hook](#the-deploy-hook). |
 | `POST /api/hooks/deploy` answers `401` | The secret is set, but the webhook's signature is missing or doesn't match it. Set the same `DEPLOY_HOOK_SECRET` as the GitHub webhook's **Secret**. |
 | `WARN webhook deploy hook secret: ...` | `ARTEMIS_WATCH_REPOS` is set but `DEPLOY_HOOK_SECRET` is not, so the hook answers `503`. Set the secret, or remove the watched repos. |
-| `FAIL vercel job timeouts: ...` | A hosted job's `timeoutSec` is longer than the plan's function limit (300 s on Hobby, 800 s on Pro and Enterprise). Set it below the limit: 240 or less on Hobby, up to about 750 on Pro and Enterprise. Or set `ARTEMIS_VERCEL_PLAN` to the plan the team is on. Check again with `npm run doctor:vercel`. |
+| `FAIL vercel job timeouts: ...` | A hosted job's `timeoutSec` is longer than the plan's function limit (300 s on Hobby, 800 s on Pro and Enterprise), so a long run is cut off. Set it to 260 or less on Hobby, 760 or less on Pro and Enterprise, or set `ARTEMIS_VERCEL_PLAN` to the plan the team is on. Check again with `npm run doctor:vercel`. |
+| `WARN vercel job timeouts: ...` | A hosted job's `timeoutSec` is inside the limit but within 40 s of it. The agent keeps 40 s to finish cleanly, so a run still going then ends early with a note. Set it to 260 or less on Hobby (760 on Pro and Enterprise). Carry-out won't rerun such a job. |
+| `ok vercel carry-out reruns: reruns of ... run when the cycle has their timeoutSec free; ...` | Not a problem. These jobs' `timeoutSec` is above 170 s on Hobby (670 s on Pro and Enterprise), so carry-out reruns them only when a cycle has that much time free. Lower `timeoutSec` to 170 (670) only if you rely on reruns. |
+| A failed run says `Stopped at <step>: the job ran out of time (Vercel Hobby allows 300 s)` | The run hit its deadline before it had a draft, and ended cleanly. Its decision offers **Pause this job** and **Dismiss**, not **Retry now**, because a retry would hit the same limit. Move to Pro or Enterprise and raise the job's `timeoutSec`, or give the job less work. |
 | `WARN` or `FAIL vercel CRON_SECRET: ...` | `FAIL`: it's empty or a placeholder such as `undefined`. `WARN`: shorter than 32 characters, or not set where doctor runs (`npm run doctor:vercel` reads it from `.env`). Make one with `npm run set-secret -- CRON_SECRET --generate`, set the same value in the Vercel project and redeploy. |
 | `WARN carryout carry-out interval: ...` | `ARTEMIS_CARRYOUT_EVERY_MINUTES` is below 11, so 11 is used. Set it to 11 or more. |
 | `WARN github product repos: ...` | `ARTEMIS_PRODUCT_REPOS` is set but `GITHUB_TOKEN` is not, so the repos can't be read. Other jobs are not affected. See [Product repos](#product-repos-optional). |

@@ -24,7 +24,7 @@ These are copies of stock jobs from [artemis-agent](https://github.com/built-for
 
 Times are in the config's timezone (`ARTEMIS_TIMEZONE`, default `UTC`).
 
-Each stock job's `timeoutSec` is 240, below Vercel Hobby's 300-second function limit, so a run can save its result before Vercel stops it. On Pro or Enterprise, raise it to about 750 (below their 800-second limit), especially for `social-pipeline`: when its first draft scores low it writes a second one, and that makes the run longer.
+Each stock job's `timeoutSec` is 240, below Vercel Hobby's 300-second function limit, so a run can save its result before Vercel stops it. The agent stops each run 40 seconds before the plan's limit to finish cleanly, so keep `timeoutSec` at 260 or less on Hobby. On Pro or Enterprise, raise it up to 760 (their limit is 800 seconds), especially for `social-pipeline`: when its first draft scores low it writes a second one, and that makes the run longer.
 
 `optional/product-sync.ts` is an optional weekly job that reads the client's product repos and proposes context updates. Files in `optional/` are not loaded. To turn it on, copy it into this folder; see [RUNBOOK.md](../RUNBOOK.md#product-repos-optional).
 
@@ -89,7 +89,7 @@ To copy another stock job from artemis-agent, copy its file here and change ever
 | `skill` | The Quiver skill to load. |
 | `schedule` | `daily HH:MM`, `weekly <0-7> HH:MM` (1 is Monday, 0 and 7 are Sunday), `every <n>m` or `every <n>h`. |
 | `tools` | Tool scopes the skill may use, such as `quiver.read`, `quiver.saveArtifact`, `quiver.saveContent`, `quiver.tasks`, `quiver.metrics`. |
-| `timeoutSec` | The run's time limit. On Vercel, keep it below the plan's function limit, not at it: 240 or less on Hobby, up to about 750 on Pro and Enterprise. `npm run doctor:vercel` fails a hosted job over the limit. |
+| `timeoutSec` | The run's time limit. On Vercel, keep it below the plan's function limit, not at it: 260 or less on Hobby (the stock jobs use 240), 760 or less on Pro and Enterprise. `npm run doctor:vercel` warns about a hosted job above that and fails one above the limit itself. |
 | `hosted` | `true` lets it run on Vercel. `false` keeps it to local schedules. |
 | `audience` | Optional. The Quiver audience slug to write for. |
 | `pre` | Optional. Returns facts for the prompt, or `{ skip: "reason" }` to end the run early. |
