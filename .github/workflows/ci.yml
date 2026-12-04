@@ -30,6 +30,7 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=moderate
       - run: npm run typecheck
+      - run: npm test
       - run: npx artemis jobs
       - name: local schedule (dry run)
         run: npm run schedule:local -- --dry-run
@@ -48,5 +49,6 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npx artemis jobs
       - run: npm run schedule:vercel -- --dry-run
