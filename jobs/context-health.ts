@@ -5,6 +5,6 @@ export default defineJob({
   skill: "context-health",
   schedule: "weekly 5 15:00",
   tools: ["quiver.read", "quiver.saveArtifact", "quiver.research"],
-  timeoutSec: 600,
+  timeoutSec: 300,
   hosted: true,
 });
