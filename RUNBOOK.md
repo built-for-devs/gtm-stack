@@ -186,6 +186,15 @@ Choose one host per client: **Vercel** (hosted, nothing needs to stay on) or **l
 
 Both hosts also schedule `carryout`. It carries out the decisions people answer **yes** in Quiver. Nothing is published unless a person approved it.
 
+**What carry-out does in this stack:**
+
+- Sends bug reports a person approved (see [Bug reporting](#7-bug-reporting)).
+- Resumes a paused job when its decision is answered.
+- Runs the job's skill again for an approved fix, such as creating a task or filing research in Quiver.
+- Opens an approved GitHub pull request, only when `GITHUB_TOKEN`, `ARTEMIS_WATCH_REPOS` and `DEPLOY_HOOK_SECRET` are set. Pull requests go only to the watched repos, and `artemis.config.ts` includes them only when the deploy hook secret is set.
+
+It does **not** post to LinkedIn or X or send email. A yes on a social post or an email does not publish it: copy the text from the decision or its draft in Quiver and publish it by hand. artemis-agent supports LinkedIn, X and email connectors (`LINKEDIN_TOKEN` and `LINKEDIN_AUTHOR_URN`, `X_TOKEN`, `RESEND_API_KEY` and `ARTEMIS_EMAIL_FROM`), but this repo's `artemis.config.ts` does not read them. An approved action for a connector that isn't set up fails with `connector <name> is not configured in artemis.config.ts`.
+
 ### Option A: Vercel
 
 **Plan limits:**
