@@ -2,6 +2,8 @@
 
 This guide takes a new client from nothing to scheduled jobs. Follow the steps in order. Each command runs from the root of the client's copy of this repo unless the step says otherwise.
 
+> **Setting this up with an AI coding agent?** Never paste keys into the chat. Copy the key, then run `npm run set-secret -- QUIVER_AGENT_KEY` yourself (or let the agent run it: it reads your clipboard and prints only the length). The agent never needs to see a key.
+
 **You need:**
 
 - A GitHub account with permission to create repositories in the client's GitHub organization.
@@ -15,7 +17,7 @@ This guide takes a new client from nothing to scheduled jobs. Follow the steps i
 [1. Make the client's copy](#1-make-the-clients-copy) ·
 [2. Quiver workspace and agent key](#2-quiver-workspace-and-agent-key) ·
 [3. Model keys](#3-model-keys) ·
-[4. Fill env, install, doctor](#4-fill-env-install-doctor) ·
+[4. Check env, install, doctor](#4-check-env-install-doctor) ·
 [5. Run each job once](#5-run-each-job-once) ·
 [6. Turn on schedules](#6-turn-on-schedules) ·
 [Switching hosts](#switching-hosts) ·
@@ -32,29 +34,59 @@ Create the copy inside the client's GitHub organization, so the client owns it f
 
 **In the browser:** open https://github.com/built-for-devs/gtm-stack, click **Use this template** → **Create a new repository**, choose the client's organization as the owner, name it (for example `gtm-stack`), select **Private**, then click **Create repository**.
 
-**Or from the terminal** (replace `client-org` with the client's GitHub organization):
+Then clone it. Run this in an empty folder; it puts the repo in the folder you are in:
+
+```sh
+gh repo clone client-org/gtm-stack .
+```
+
+**Or from the terminal** (replace `client-org` with the client's GitHub organization). This creates the repo and clones it into a new `gtm-stack/` folder inside the folder you are in, then moves you into it:
 
 ```sh
 gh repo create client-org/gtm-stack --private --template built-for-devs/gtm-stack --clone
 cd gtm-stack
 ```
 
-If you used the browser, clone it:
+Already in an empty folder you want to use? Create the repo without `--clone`, then clone it into this folder:
 
 ```sh
-gh repo clone client-org/gtm-stack
-cd gtm-stack
+gh repo create client-org/gtm-stack --private --template built-for-devs/gtm-stack
+gh repo clone client-org/gtm-stack .
 ```
+
+Either way, you are now in the repo's root folder. Make your `.env` now, so the keys in steps 2 and 3 have somewhere to go:
+
+```sh
+cp .env.example .env
+```
+
+Open `.env` in an editor. `.env` is gitignored. Never commit it.
+
+**Putting keys in `.env`.** Paste each key into `.env` as the step says, or copy it and run:
+
+```sh
+npm run set-secret -- QUIVER_AGENT_KEY
+```
+
+`set-secret` reads the key from your clipboard (or from stdin when you pipe it in, or from a hidden prompt), checks that it looks like that kind of key, writes it into `.env` (readable only by you) and prints only `QUIVER_AGENT_KEY set (N chars)`. On macOS it clears the clipboard after reading it. It works before `npm install`. Add `--check` to `ANTHROPIC_API_KEY` to test the key with Anthropic before it is saved. Use `--generate` for `CRON_SECRET` and `DEPLOY_HOOK_SECRET` to make a random value.
 
 Pick a short lowercase prefix for the client, such as `acme`. Custom jobs for this client are named `jobs/<prefix>-<name>.ts`. See [jobs/README.md](jobs/README.md#naming-custom-jobs).
 
 ## 2. Quiver workspace and agent key
 
 1. Sign in to Quiver at https://www.quivergtm.dev and open the client's workspace, or create one. A workspace with the slug `acme` lives at `https://acme.quivergtm.dev`.
-2. Note the workspace's MCP URL: `https://<slug>.quivergtm.dev/api/mcp`. This is `QUIVER_MCP_URL`.
-3. Make sure the workspace's marketing context is filled in. The jobs read it, and bug report redaction uses the names in it.
+2. Note the workspace's MCP URL: `https://<slug>.quivergtm.dev/api/mcp`. Put it in `.env` now as `QUIVER_MCP_URL`.
+3. Make sure the workspace's marketing context is filled in. For the stock jobs, that means these sections:
+   - **Positioning:** positioning statement, product category, core problem, business model.
+   - **Messaging:** messaging pillars and key differentiators.
+   - **Competitors:** the competitive landscape and why alternatives fall short.
+   - **Voice:** brand voice, words to use, words to avoid, customer language.
+   - **Proof points**, **hypotheses**, **objections**, **switching dynamics**, **learnings** and **AI visibility**.
+   - **Audiences**, or at least an ICP. `weekly-report` writes for the audience `buyers`.
+
+   A job still runs when a section is empty, but has less to work with. [What each job needs and makes](#what-each-job-needs-and-makes) shows which job reads which section. Bug report redaction also uses the names in the context.
 4. Go to **Settings → API tokens**. Under **Create a token**, type a **Name** (for example `artemis agent`), choose **Agent MCP key**, and click **Create token**. Only workspace admins see the **Agent MCP key** option.
-5. Copy the key. It starts with `qvr_` and is shown only once. This is `QUIVER_AGENT_KEY`.
+5. Copy the key. It starts with `qvr_` and is shown only once. Paste it into `.env` now as `QUIVER_AGENT_KEY`, or run `npm run set-secret -- QUIVER_AGENT_KEY` while it is on your clipboard.
 
 Use an **Agent MCP key**, not a **Personal MCP key**. The agent role can read the workspace, load skills, save drafts, raise decisions and record runs. It cannot change marketing context, answer decisions or change settings, so people stay in charge of what goes out.
 
@@ -62,23 +94,25 @@ Custom skills, rubrics and the integrations setting live in this Quiver workspac
 
 ## 3. Model keys
 
-The default provider is Anthropic. Create an API key in the client's Anthropic Console account (https://console.anthropic.com, **API Keys**) so usage is billed to the client. This is `ANTHROPIC_API_KEY`.
+The default provider is Anthropic. Create an API key in the client's Anthropic Console account (https://console.anthropic.com, **API Keys**) so usage is billed to the client. Paste it into `.env` now as `ANTHROPIC_API_KEY`, or copy it and run this, which also tests the key with Anthropic:
+
+```sh
+npm run set-secret -- ANTHROPIC_API_KEY --check
+```
+
+"Anthropic rejected the key" means the key is wrong or disabled; create a new one.
 
 To use another provider, set `ARTEMIS_MODEL_PROVIDER` to `openai`, `google` or `openrouter`, set that provider's key (`OPENAI_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY`), and set the three model names (`ARTEMIS_MODEL_DESIGN`, `ARTEMIS_MODEL_DRAFT`, `ARTEMIS_MODEL_JUDGE`) to that provider's models. `npm run doctor` reports a model it has no price for.
 
 Spend is capped at $2 per run and $20 per day by default. Change it with `ARTEMIS_SPEND_PER_JOB_USD` and `ARTEMIS_SPEND_PER_DAY_USD`.
 
-## 4. Fill env, install, doctor
+## 4. Check env, install, doctor
 
-1. Create your `.env` from the example and open it in an editor:
+1. Check that `.env` has the three required values from steps 2 and 3: `QUIVER_MCP_URL`, `QUIVER_AGENT_KEY` and `ANTHROPIC_API_KEY` (or your provider's key).
 
-   ```sh
-   cp .env.example .env
-   ```
+2. Set `ARTEMIS_TIMEZONE` to the client's IANA timezone, such as `America/New_York`. Leave `ARTEMIS_HOST` unset in `.env`; the schedule scripts in step 6 set it.
 
-2. Fill in the three required values: `QUIVER_MCP_URL`, `QUIVER_AGENT_KEY` and `ANTHROPIC_API_KEY` (or your provider's key). Set `ARTEMIS_TIMEZONE` to the client's IANA timezone, such as `America/New_York`. Leave `ARTEMIS_HOST` unset in `.env`; the schedule scripts in step 6 set it.
-
-   `.env` is gitignored. Never commit it. `artemis.config.ts` reads every value from the environment, and loads `.env` when the file exists. A variable already set in your shell wins over `.env`.
+   `artemis.config.ts` reads every value from the environment, and loads `.env` when the file exists. A variable already set in your shell wins over `.env`.
 
 3. Install. This downloads `artemis-agent` at the pinned tag from GitHub and builds it:
 
@@ -218,7 +252,7 @@ Vercel stops the crons on the next production deploy. To stop everything, delete
 
 On macOS this installs one launchd agent per job in `~/Library/LaunchAgents/`. On Linux it adds one managed block to your crontab.
 
-1. Clone the client's repo onto the computer that will run the jobs, then do step 4 there (`.env`, `npm install`, `npm run doctor`).
+1. Clone the client's repo onto the computer that will run the jobs. Make its `.env` there (`cp .env.example .env`, then the keys from steps 2 and 3, or `npm run set-secret`), then do step 4 there (`npm install`, `npm run doctor`).
 2. Preview, then install:
 
    ```sh
@@ -256,7 +290,7 @@ Turn off the old host before you turn on the new one, so no job runs twice.
 **Vercel to local:**
 
 1. Turn off the Vercel schedules and push, as in [Turn off Vercel schedules](#option-a-vercel), or delete the Vercel project.
-2. On the computer that will run the jobs, do step 4, then `npm run schedule:local`.
+2. On the computer that will run the jobs, make `.env` as in step 1, do step 4, then `npm run schedule:local`.
 
 **Local to Vercel:**
 
@@ -339,7 +373,7 @@ The client owns everything from the start: the repo is in their GitHub organizat
 1. **GitHub:** in the repo, **Settings → Collaborators and teams**, remove Built for Devs people and teams.
 2. **Quiver:** in **Settings → Team**, remove Built for Devs members. In **Settings → API tokens**, the client creates a new agent key and revokes the old one.
 3. **Model keys:** the client creates a new key in their provider account and deletes the old one.
-4. **Put the new keys in place:** in the Vercel project's **Environment Variables** (then redeploy), or in `.env` or the login profile on the local computer.
+4. **Put the new keys in place:** in the Vercel project's **Environment Variables** (then redeploy), or in `.env` (`npm run set-secret -- <VAR>`) or the login profile on the local computer.
 5. **Vercel:** in the team's **Settings → Members**, remove Built for Devs people. Make sure the project is in the client's team.
 6. **Run `npm run doctor`** with the new keys and check that every line is `ok`.
 
