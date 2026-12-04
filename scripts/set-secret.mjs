@@ -3,17 +3,21 @@
 //
 // Puts one secret into .env without showing it: on the screen, in the shell history or in an
 // AI agent's chat. The value comes from stdin when it is piped, else from the clipboard, else
-// from a prompt that does not echo. Only "<VAR> set (<n> chars)" is printed.
+// from a prompt that does not echo. For a variable with no known prefix, the prompt comes before
+// the clipboard, because nothing can check that the clipboard holds the right value. Only
+// "<VAR> set (<n> chars, from <source>)" is printed, never the value.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync, chmodSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync, chmodSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_ENV_FILE = fileURLToPath(new URL("../.env", import.meta.url));
-const MIN_SECRET_CHARS = 32;
+const MIN_CRON_SECRET_CHARS = 32;
+// The agent accepts a deploy hook secret of 16+ characters; --generate makes 64.
+const MIN_HOOK_SECRET_CHARS = 16;
 const GENERATED = new Set(["CRON_SECRET", "DEPLOY_HOOK_SECRET"]);
 const STDIN_WAIT_MS = 2000;
 const CHECK_TIMEOUT_MS = 15000;
@@ -23,9 +27,9 @@ const RULES = {
   QUIVER_AGENT_KEY: { prefixes: ["qvr_"], what: "a Quiver agent key" },
   ANTHROPIC_API_KEY: { prefixes: ["sk-ant-"], what: "an Anthropic API key" },
   OPENAI_API_KEY: { prefixes: ["sk-"], what: "an OpenAI API key" },
-  GITHUB_TOKEN: { prefixes: ["github_pat_", "ghp_", "ghs_"], what: "a GitHub token" },
-  CRON_SECRET: { minLength: MIN_SECRET_CHARS },
-  DEPLOY_HOOK_SECRET: { minLength: MIN_SECRET_CHARS },
+  GITHUB_TOKEN: { prefixes: ["github_pat_", "ghp_", "gho_", "ghs_"], what: "a GitHub token" },
+  CRON_SECRET: { minLength: MIN_CRON_SECRET_CHARS },
+  DEPLOY_HOOK_SECRET: { minLength: MIN_HOOK_SECRET_CHARS },
 };
 
 const USAGE = `Usage: npm run set-secret -- <VAR> [--generate] [--check]
@@ -90,16 +94,47 @@ export function upsertEnv(text, name, value) {
   return `${text}${sep}${line}${eol}`;
 }
 
-/** Writes the file through a temp file and a rename, readable by the owner only. */
+/** The file to write: a symlinked .env is written through to its target, so the link stays. */
+export function resolveTarget(file) {
+  return existsSync(file) ? realpathSync(file) : file;
+}
+
+/**
+ * Writes the file through a temp file and a rename. The file is readable by the owner only
+ * (mode 600) on macOS and Linux; Windows ignores the mode. The temp file is named
+ * `<name>.tmp-<pid>`, so `.env.tmp-<pid>` is covered by the `.env.*` rule in .gitignore.
+ */
 export function writeEnvFile(file, text) {
-  const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.tmp`);
+  const target = resolveTarget(file);
+  const tmp = join(dirname(target), `${basename(target)}.tmp-${process.pid}`);
   try {
     writeFileSync(tmp, text, { mode: 0o600, flag: "wx" });
     chmodSync(tmp, 0o600);
-    renameSync(tmp, file);
+    renameSync(tmp, target);
   } catch (err) {
     rmSync(tmp, { force: true });
     throw err;
+  }
+}
+
+/**
+ * Runs fn while holding `<file>.lock`, made with an exclusive create, so two runs can't both
+ * read the old file and lose one write.
+ */
+export function withLock(file, fn) {
+  const lock = `${resolveTarget(file)}.lock`;
+  try {
+    writeFileSync(lock, String(process.pid), { flag: "wx", mode: 0o600 });
+  } catch (err) {
+    if (err.code === "EEXIST") {
+      throw new Error(`Another set-secret is writing ${basename(file)} (${basename(lock)} exists). If none is running, delete ${lock} and rerun.`);
+    }
+    throw err;
+  }
+  try {
+    return fn();
+  } finally {
+    rmSync(lock, { force: true });
   }
 }
 
@@ -189,6 +224,12 @@ function promptHidden(name) {
       },
     });
     const rl = createInterface({ input: process.stdin, output, terminal: true });
+    // Ctrl-C: close readline (which puts the terminal back as it was) and stop.
+    rl.on("SIGINT", () => {
+      rl.close();
+      process.stderr.write("\nStopped. Nothing was changed.\n");
+      process.exit(130);
+    });
     rl.question(`Paste ${name} and press Enter (nothing will show): `, (answer) => {
       rl.close();
       process.stderr.write("\n");
@@ -210,6 +251,11 @@ async function readValue(opts) {
     const piped = await readStdin();
     if (piped.trim()) return { value: piped, source: "stdin" };
   }
+  // Nothing can check a variable with no known prefix, so ask for it rather than trust
+  // whatever is on the clipboard.
+  if (process.stdin.isTTY && !RULES[opts.name]?.prefixes) {
+    return { value: await promptHidden(opts.name), source: "prompt" };
+  }
   const clip = readClipboard();
   if (clip.value !== undefined && clip.value.trim()) return { value: clip.value, source: "clipboard" };
   if (process.stdin.isTTY) {
@@ -228,14 +274,15 @@ async function readValue(opts) {
   );
 }
 
+const SOURCE_LABEL = { stdin: "stdin", clipboard: "clipboard", prompt: "prompt", generated: "--generate" };
+
 export async function main(argv) {
   const opts = parseArgs(argv);
   const file = opts.file ?? DEFAULT_ENV_FILE;
   const { value: raw, source } = await readValue(opts);
   const value = raw.trim();
   const problem = validateValue(opts.name, value);
-  const cleared = source === "clipboard" && clearClipboard();
-  if (problem) throw new Error(problem + (cleared ? " (Clipboard cleared.)" : ""));
+  if (problem) throw new Error(problem);
 
   let checkNote = null;
   if (opts.check) {
@@ -244,9 +291,13 @@ export async function main(argv) {
     checkNote = result.message;
   }
 
-  const before = existsSync(file) ? readFileSync(file, "utf8") : "";
-  writeEnvFile(file, upsertEnv(before, opts.name, value));
-  process.stdout.write(`${opts.name} set (${value.length} chars)\n`);
+  withLock(file, () => {
+    const before = existsSync(file) ? readFileSync(file, "utf8") : "";
+    writeEnvFile(file, upsertEnv(before, opts.name, value));
+  });
+  // Cleared only once the value is safely in .env, so a failed write leaves it to retry.
+  const cleared = source === "clipboard" && clearClipboard();
+  process.stdout.write(`${opts.name} set (${value.length} chars, from ${SOURCE_LABEL[source]})\n`);
   if (checkNote) process.stdout.write(`${checkNote}\n`);
   if (cleared) process.stdout.write("Clipboard cleared.\n");
 }
