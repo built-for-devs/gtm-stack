@@ -156,7 +156,7 @@ npm run run -- os-health
 
 Each command prints the run's `status`, `run_id`, its finding and `usage` (model calls, tokens and cost, by model). Then check the results in the client's Quiver workspace:
 
-- **Runs** shows each run, its status and its cost.
+- **Agent activity** shows each run, its status and its cost.
 - **Decisions** shows anything the run wants a person to approve, with the draft it saved.
 
 A job runs once per day by default. To run it again the same day, add `--force`:
@@ -171,7 +171,7 @@ Local run logs are in `runs/<job>/<run_id>.jsonl`. To print one:
 npx artemis logs <run_id>
 ```
 
-**Tokens and cost.** Quiver's **Runs** page shows each run's tokens and cost. `npm run report` shows spend by job. The local log has every model call. On Vercel there is no `runs/` folder: the same log lines go to the project's **Logs** page, so search there for the run ID.
+**Tokens and cost.** Quiver's **Agent activity** page shows each run's tokens and cost. `npm run report` shows spend by job. The local log has every model call. On Vercel there is no `runs/` folder: the same log lines go to the project's **Logs** page, so search there for the run ID.
 
 ### What each job needs and makes
 
@@ -271,7 +271,7 @@ It also prints one `ok vercel carry-out reruns` line. When carry-out reruns a jo
    Add any other variable from `.env.example` you changed, such as spend caps or `ARTEMIS_BUG_REPORTS`.
 
 6. Click **Deploy**.
-7. In the project's **Schedules** page, check that every job is listed as `artemis-<job>`. Click **Run Schedule** on `artemis-carryout` to test it. This is safe: it only acts on decisions people have answered. Then look for the run in Quiver's **Runs** page. Function logs are under **Logs**.
+7. In the project's **Schedules** page, check that every job is listed as `artemis-<job>`. Click **Run Schedule** on `artemis-carryout` to test it. This is safe: it only acts on decisions people have answered. Then look for the run in Quiver's **Agent activity** page. Function logs are under **Logs**.
 
    If you test a job instead and it is refused as `already_ran_today`, Vercel is working: the job already ran today, by hand in step 5. To run it again the same day, call its route with the secret and `?force=1`:
 
@@ -482,7 +482,7 @@ npm run report-bug -- --dry-run
 
 `doctor` shows the mode and whether the Quiver workspace accepts reports. `report-bug --dry-run` prints exactly what would be sent for the last failed local run, and sends nothing.
 
-**On Vercel.** `report-bug --dry-run` reads the local `runs/` logs, so it can't see Vercel runs. Use Quiver instead. In ask mode, each report shows up in the **Decisions** page. A run that held a report back says so in its finding on the **Runs** page ("Bug reports held back by the privacy check"), on any host. For more detail, open the Vercel project's **Logs** and search for the run ID. Tokens and cost per run show in Quiver's **Runs** page.
+**On Vercel.** `report-bug --dry-run` reads the local `runs/` logs, so it can't see Vercel runs. Use Quiver instead. In ask mode, each report shows up in the **Decisions** page. A run that held a report back says so in its finding on the **Agent activity** page ("Bug reports held back by the privacy check"), on any host. For more detail, open the Vercel project's **Logs** and search for the run ID. Tokens and cost per run show in Quiver's **Agent activity** page.
 
 ## 8. Updating
 
