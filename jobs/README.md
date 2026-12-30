@@ -17,8 +17,9 @@ This prints the config file and jobs folder in use, then one line per job.
 | `social-pipeline` | `social-pipeline` | `weekly 4 10:00` (Thursday) | Quiver |
 | `context-health` | `context-health` | `weekly 5 15:00` (Friday) | Quiver |
 | `os-health` | `os-health` | `weekly 5 16:00` (Friday) | Quiver |
+| `product-sync` | `product-sync` | `weekly 3 06:00` (Wednesday) | Quiver, product repos, `GITHUB_TOKEN` |
 
-These are copies of stock jobs from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs), with their imports changed to `from "artemis-agent"`. None of them needs a connector key. Jobs that ask for `analytics.read`, `searchConsole.read` or `social.read` get that data only when `TREG_TOKEN` is set, and run without it otherwise. What each job reads and makes, with and without data, is in [RUNBOOK.md](../RUNBOOK.md#what-each-job-needs-and-makes).
+These are copies of stock jobs from [artemis-agent](https://github.com/built-for-devs/artemis-agent/tree/main/jobs), with their imports changed to `from "artemis-agent"`. Only `product-sync` needs a connector key: it reads the client's product repos with `GITHUB_TOKEN`, and skips with a reason until the repos and token are set. Jobs that ask for `analytics.read`, `searchConsole.read` or `social.read` get that data only when `TREG_TOKEN` is set, and run without it otherwise. What each job reads and makes, with and without data, is in [RUNBOOK.md](../RUNBOOK.md#what-each-job-needs-and-makes).
 
 `weekly-report` writes for the audience `buyers`. Change `audience` to a slug from the client's Quiver workspace. When the workspace has no audiences, the run writes for the ICP instead. When the workspace has audiences but not that one, the run goes on without an audience. It does not stop.
 
@@ -26,7 +27,7 @@ Times are in the config's timezone (`ARTEMIS_TIMEZONE`, default `UTC`).
 
 Each stock job's `timeoutSec` is 240, below Vercel Hobby's 300-second function limit, so a run can save its result before Vercel stops it. The agent stops each run 40 seconds before the plan's limit to finish cleanly, so keep `timeoutSec` at 260 or less on Hobby. On Pro or Enterprise, raise it up to 760 (their limit is 800 seconds), especially for `social-pipeline`: when its first draft scores low it writes a second one, and that makes the run longer.
 
-`optional/product-sync.ts` is an optional weekly job that reads the client's product repos and proposes context updates. Files in `optional/` are not loaded. To turn it on, copy it into this folder; see [RUNBOOK.md](../RUNBOOK.md#product-repos-optional).
+`product-sync` reads the client's product repos every Wednesday and proposes context updates for a person to accept. Set it up in [RUNBOOK.md](../RUNBOOK.md#product-repos).
 
 ## Jobs call skills by name
 

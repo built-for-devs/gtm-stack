@@ -25,6 +25,12 @@
       "path": "/api/cron/os-health",
       "requestMethod": "GET"
     },
+    "artemis-product-sync": {
+      "schedule": "0 6 * * 3",
+      "timezone": "UTC",
+      "path": "/api/cron/product-sync",
+      "requestMethod": "GET"
+    },
     "artemis-social-pipeline": {
       "schedule": "0 10 * * 4",
       "timezone": "UTC",

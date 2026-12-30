@@ -22,7 +22,7 @@ This guide takes a new client from nothing to scheduled jobs. Follow the steps i
 [6. Turn on schedules](#6-turn-on-schedules) ·
 [Switching hosts](#switching-hosts) ·
 [+ Treg (optional add-on)](#-treg-optional-add-on) ·
-[Product repos (optional)](#product-repos-optional) ·
+[Product repos](#product-repos) ·
 [7. Bug reporting](#7-bug-reporting) ·
 [8. Updating](#8-updating) ·
 [9. Handing over](#9-handing-over) ·
@@ -152,6 +152,7 @@ npm run run -- weekly-report
 npm run run -- social-pipeline
 npm run run -- context-health
 npm run run -- os-health
+npm run run -- product-sync   # after Product repos below; skips until then
 ```
 
 Each command prints the run's `status`, `run_id`, its finding and `usage` (model calls, tokens and cost, by model). Then check the results in the client's Quiver workspace:
@@ -175,7 +176,7 @@ npx artemis logs <run_id>
 
 ### What each job needs and makes
 
-The default setup connects **no data sources**. Every step in this runbook works without them. Three of the stock jobs do their full work from Quiver alone. `daily-review` and `weekly-report` are about numbers, so without a data source they say what is missing and do little. To add analytics, Search Console and social data later, see [+ Treg](#-treg-optional-add-on).
+The default setup connects **no data sources**. Every step in this runbook works without them. Three of the stock jobs do their full work from Quiver alone, and `product-sync` needs the client's product repos. `daily-review` and `weekly-report` are about numbers, so without a data source they say what is missing and do little. To add analytics, Search Console and social data later, see [+ Treg](#-treg-optional-add-on).
 
 | Job | Reads from the Quiver context | Audience | When those sections are empty | With no data sources connected |
 |---|---|---|---|---|
@@ -183,6 +184,7 @@ The default setup connects **no data sources**. Every step in this runbook works
 | `weekly-report` | Voice, AI visibility. Also metrics, the performance log, the calendar, campaigns, decisions, tasks and the Strategy artifact. | `buyers` (set in `jobs/weekly-report.ts`) | No AI visibility runs: that part says "no run recorded" and the report goes on. No `buyers` audience: see [Troubleshooting](#10-troubleshooting). | No scorecard. The run says it needs an analytics source and a Strategy artifact with measures, and stops there. |
 | `social-pipeline` | Positioning, messaging, voice, proof points, hypotheses, learnings. Also the content calendar, content, research and quotes. | None set. With no audiences in Quiver, it writes for the ICP. | A claim with no source in Quiver is cut. An empty calendar slot is reported as empty, not filled. | Full output: a week of LinkedIn and X drafts saved in Quiver for review, and a "Ship it?" decision. |
 | `context-health` | Positioning, audiences, messaging, competitors, voice, proof points, hypotheses, objections, switching dynamics, learnings, AI visibility. Also proposals, memories, artifacts, research, quotes and competitors. | None | It checks whatever is filled in. | Full output: a report of contradictions, stale facts and duplicates, saved for review, with one decision per fix. On a schedule, a week with nothing serious ends with "nothing new". |
+| `product-sync` | Positioning, messaging, competitors, proof points, hypotheses, objections, learnings. Also the client's product repos: README, docs and the past week's releases. | None | It compares the repos with whatever is filled in, and proposes what is missing. | Not affected by data sources. Without `ARTEMIS_PRODUCT_REPOS` and `GITHUB_TOKEN` it skips and says why. With them: context proposals for a person to accept in Quiver, or nothing when context already matches. |
 | `os-health` | No context sections. Reads Quiver's run records, decisions, performance log, artifacts, tasks and memories. | None | Not affected. With no runs or decisions in the last 28 days, it says so and stops. | Full output: a report on failing and noisy jobs and unused skills, with one decision per fix. |
 
 ## 6. Turn on schedules
@@ -416,13 +418,13 @@ The other stock jobs do not use Treg.
 5. On Vercel, add `TREG_TOKEN` to the project's **Environment Variables** and redeploy.
 6. Run `npm run doctor`. The `treg` line shows whether Treg is configured.
 
-## Product repos (optional)
+## Product repos
 
-Skip this section for the default setup. Connect the client's code repos when you want the agent's drafts and the Quiver context to match what the product really does. Quiver's guide is [Connect your product repos](https://www.quivergtm.dev/docs/quiver/product-repos).
+Connect the client's code repos so the agent's drafts and the Quiver context match what the product really does. This is part of the standard setup: a stack that can't read the product drifts from it. Quiver's guide is [Connect your product repos](https://www.quivergtm.dev/docs/quiver/product-repos).
 
 **Seed the context on day one.** In each product repo, open Claude Code with the Artemis plugin connected to the client's workspace and run the `product-marketing` skill (for example, "Use product-marketing to draft our marketing context from this repo"). It saves what it finds as context proposals. Accept, edit or dismiss each one in Quiver's **Context** page. This needs no token and no change to this repo.
 
-**Weekly updates with `product-sync`.** The optional `product-sync` job reads each product repo's README, docs and the past week's releases every Wednesday at 06:00, and proposes context updates, such as a new proof point or a stale claim to correct. A person accepts or rejects each one in Quiver; the agent never changes context itself.
+**Weekly updates with `product-sync`.** The `product-sync` job ships in `jobs/` and reads each product repo's README, docs and the past week's releases every Wednesday at 06:00, and proposes context updates, such as a new proof point or a stale claim to correct. A person accepts or rejects each one in Quiver; the agent never changes context itself.
 
 1. Create a fine-grained GitHub token (**Settings → Developer settings → Personal access tokens → Fine-grained tokens**). A fine-grained token covers repos of one owner, and the agent takes one `GITHUB_TOKEN`, so keep every product repo under one owner (the client's organization). Give it access to only the product repos, with these repository permissions, all read-only: **Contents**, **Pull requests** and **Metadata**.
 2. Copy it and run:
@@ -434,22 +436,20 @@ Skip this section for the default setup. Connect the client's code repos when yo
 3. In `.env`, set `ARTEMIS_PRODUCT_REPOS` to the repos, comma-separated: `client-org/api,client-org/docs`.
 
    `product-sync` doesn't need `ARTEMIS_PRODUCT_SITES`. Set it only for a job that reads repos and also fetches pages, such as `agent-readiness`: it lists the client's own domains (`acme.dev`), the only sites such a job may fetch. Leave it unset otherwise. A value that isn't a domain the client owns, such as `vercel.app`, makes the config invalid and stops every job.
-4. Turn on the job:
+4. Check it:
 
    ```sh
-   cp jobs/optional/product-sync.ts jobs/
-   npm run jobs
    npm run doctor
    ```
 
-   `product-sync` needs a Quiver that serves the `product-sync` skill and lets agent keys propose context updates. If `doctor` shows `FAIL` for either, remove `jobs/product-sync.ts` and try again after Quiver is updated.
+   `doctor` shows `WARN github product repos` until both the repos and the token are set. `product-sync` needs a Quiver that serves the `product-sync` skill and lets agent keys propose context updates. If `doctor` shows `FAIL` for either, update Quiver before running it.
 5. Run it once by hand and review its proposals in Quiver's **Context** page:
 
    ```sh
    npm run run -- product-sync
    ```
 
-6. On Vercel, add `GITHUB_TOKEN` and `ARTEMIS_PRODUCT_REPOS` (and `ARTEMIS_PRODUCT_SITES` if you set it) to the project's **Environment Variables**, then run `npm run schedule:vercel`, commit `jobs/product-sync.ts`, `vercel.json` and `api`, and push. Locally, run `npm run schedule:local`.
+6. On Vercel, add `GITHUB_TOKEN` and `ARTEMIS_PRODUCT_REPOS` (and `ARTEMIS_PRODUCT_SITES` if you set it) to the project's **Environment Variables**, and redeploy. Locally, run `npm run schedule:local`.
 
 **What is sent to the model provider.** The text of every file, pull request and release the model reads from those repos is sent to the client's model provider as part of the run, with anything shaped like a credential stripped first. Only the repos in `ARTEMIS_PRODUCT_REPOS` (and any watched repos) can be read. The agent never reads anything under `.github/`, `.env` files, or key and secret files such as `*.pem`, `*.key` and `id_rsa*`. Run logs record tool names and sizes, never repo text. Quiver gets only the proposals and the run summary.
 
@@ -575,7 +575,7 @@ Start with `npm run doctor`. Every `WARN` and `FAIL` line names the service, wha
 | A failed run says `Stopped at <step>: the job ran out of time (Vercel Hobby allows 300 s)` | The run hit its deadline before it had a draft, and ended cleanly. Its decision offers **Pause this job** and **Dismiss**, not **Retry now**, because a retry would hit the same limit. Move to Pro or Enterprise and raise the job's `timeoutSec`, or give the job less work. |
 | `WARN` or `FAIL vercel CRON_SECRET: ...` | `FAIL`: it's empty or a placeholder such as `undefined`. `WARN`: shorter than 32 characters, or not set where doctor runs (`npm run doctor:vercel` reads it from `.env`). Make one with `npm run set-secret -- CRON_SECRET --generate`, set the same value in the Vercel project and redeploy. |
 | `WARN carryout carry-out interval: ...` | `ARTEMIS_CARRYOUT_EVERY_MINUTES` is below 11, so 11 is used. Set it to 11 or more. |
-| `WARN github product repos: ...` | `ARTEMIS_PRODUCT_REPOS` is set but `GITHUB_TOKEN` is not, so the repos can't be read. Other jobs are not affected. See [Product repos](#product-repos-optional). |
+| `WARN github product repos: ...` | `ARTEMIS_PRODUCT_REPOS` is set but `GITHUB_TOKEN` is not, so the repos can't be read. Other jobs are not affected. See [Product repos](#product-repos). |
 | `WARN host launchctl found` or `crontab found` | Only needed for local schedules. Ignore it on a machine that doesn't run them. |
 | A job never runs on Vercel | Check the project's **Schedules** page. On Hobby, jobs that run more often than every 15 minutes and `hosted: false` jobs are left out. Check `CRON_SECRET` is set; without it every scheduled call is rejected. |
 | A Vercel schedule runs at the wrong hour | Rerun `npm run schedule:vercel` with the right `ARTEMIS_TIMEZONE`, commit and push. |
