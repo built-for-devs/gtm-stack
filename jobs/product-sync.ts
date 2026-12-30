@@ -1,9 +1,9 @@
 import { defineJob, productReposStatus } from "artemis-agent";
 
-// Optional. Weekly: reads each product repo's README, docs and recent releases, and proposes
-// context updates (new proof points, stale claims corrected) for a person to accept in Quiver.
-// Jobs in this folder are not loaded. To turn it on, copy it into jobs/ (see RUNBOOK "Product
-// repos"). Without product repos or a GitHub token it skips and says why.
+// Weekly: reads each product repo's README, docs and recent releases, and proposes context
+// updates (new proof points, stale claims corrected) for a person to accept in Quiver. The repos
+// are ARTEMIS_PRODUCT_REPOS (see RUNBOOK "Product repos"). Without them or a GitHub token it
+// skips and says why.
 export default defineJob({
   name: "product-sync",
   skill: "product-sync",
