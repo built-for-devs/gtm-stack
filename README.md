@@ -5,9 +5,10 @@ The starting point for a client's GTM agent stack. Each client gets a private co
 - `jobs/`: the jobs and their schedules
 - `artemis.config.ts`: the agent config, with every value read from the environment
 - `vercel.json` and `api/`: the Vercel host files
+- [CLAUDE.md](CLAUDE.md): what AI coding agents need to know when they work in this repo
 - [RUNBOOK.md](RUNBOOK.md): setup, schedules, updates and handover
 
-The runner is [artemis-agent](https://github.com/built-for-devs/artemis-agent), pinned to a release tag in `package.json`. Skills come from the client's [Quiver](https://www.quivergtm.dev) workspace over MCP (`get_skill`), along with custom skills, rubrics and the integrations setting. None of those live in this repo.
+The runner is [artemis-agent](https://github.com/built-for-devs/artemis-agent), pinned to a release tag in `package.json`. Skills come from the client's [Quiver](https://www.quivergtm.dev) workspace over MCP (`get_skill`), along with custom skills, rubrics, [author voices](RUNBOOK.md#author-voices) and the integrations setting. None of those live in this repo.
 
 Jobs run on a schedule in one of two ways:
 
