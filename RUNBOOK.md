@@ -82,7 +82,7 @@ Pick a short lowercase prefix for the client, such as `acme`. Custom jobs for th
    - **Positioning:** positioning statement, product category, core problem, business model.
    - **Messaging:** messaging pillars and key differentiators.
    - **Competitors:** the competitive landscape and why alternatives fall short.
-   - **Voice:** brand voice, words to use, words to avoid, customer language.
+   - **Voice:** brand voice, words to use, words to avoid, customer language. If content goes out under someone's name, also add that person's [author voice](#author-voices).
    - **Proof points**, **hypotheses**, **objections**, **switching dynamics**, **learnings** and **AI visibility**.
    - **Audiences**, or at least an ICP. `weekly-report` writes for the audience `buyers`.
 
@@ -92,7 +92,33 @@ Pick a short lowercase prefix for the client, such as `acme`. Custom jobs for th
 
 Use an **Agent MCP key**, not a **Personal MCP key**. The agent role can read the workspace, load skills, save drafts, raise decisions and record runs. It cannot change marketing context, answer decisions or change settings, so people stay in charge of what goes out.
 
-Custom skills, rubrics and the integrations setting live in this Quiver workspace. Nothing about them is stored in this repo.
+Custom skills, rubrics, author voices and the integrations setting live in this Quiver workspace. None of them are stored in this repo.
+
+### Author voices
+
+An author voice says how one named person writes: who they are to the reader, their phrases, their sentence patterns, and the words they use and avoid. It sits on top of the company's voice. Add one for each person whose name goes on published content. Skip this if everything goes out under the company's name.
+
+Add a voice in one of three ways:
+
+- **Write it in Quiver**, on the **Author Voices** card of the **Context** page.
+- **Import a Markdown file** from the same card. See [Move a voice file into Quiver](#move-a-voice-file-into-quiver) for the headings it looks for.
+- **Have Artemis draft it.** Update the Artemis plugin in Claude Code first, because older copies can't draft author voices. With the plugin connected to the client's workspace, give it at least three pieces the person wrote themselves. Ask it to draft an author voice from them and propose it to Quiver's context. A workspace member or admin reads the proposal and accepts it on the **Context** page.
+
+Give the voice the same name as the person's byline (upper and lower case don't matter), so Artemis can match a piece to its author's voice.
+
+[CLAUDE.md](CLAUDE.md) tells AI coding agents working in this repo which voice to use, and which rule wins when the author and the company disagree. Scheduled jobs don't read that file, and artemis-agent v0.4.1 can't load author voices, so jobs draft in the company's voice. Edit a job's draft into the author's voice before it goes out under their name. Check the release notes for author voices when you [update the agent](#8-updating).
+
+#### Move a voice file into Quiver
+
+If the client's repo already has a voice file for someone:
+
+1. In Quiver, open the **Context** page. On the **Author Voices** card, choose **Import from Markdown**, then paste the text or choose the file. Don't use the **Import** button for the whole page. The import looks for these headings: **Identity**, **Signature phrases**, **Sentence patterns**, **Vocabulary, use**, **Vocabulary, avoid**, **Banned phrases**, **Story domain** and **Before and after** (a table with Before, After and Why columns). Only a name, a slug and an identity are required.
+2. Check the parts listed under **Needs a place**, which matched no section. Each one goes into Identity unless you choose another section or **Leave out**. Leave out rules that apply to everyone, and put them in the company's voice instead.
+3. Choose **Add voice**, then save a new context version. The voice isn't saved until you do.
+4. Compare the saved voice with the file, and check the name matches the person's byline.
+5. If the repo has no `CLAUDE.md`, copy [the template's](https://github.com/built-for-devs/gtm-stack/blob/main/CLAUDE.md). If it has one, add the **Author voices** section from the template's.
+6. Search the repo for the old file's name and update anything that still points to it, such as agent instructions, jobs or scripts.
+7. Delete the file from the repo and commit, so there is only one copy to keep current. Git history keeps the old one.
 
 ## 3. Model keys
 

@@ -36,6 +36,7 @@ A job names its skill with `skill:`. At run time the agent calls Quiver's `get_s
 - A stock skill comes from the Artemis catalog the Quiver deployment serves.
 - A custom skill is one the client's Quiver workspace has added. A job uses it the same way, by its name.
 - Rubrics and integrations are set in Quiver, not here.
+- Author voices are in Quiver too, but scheduled jobs don't load them yet and write in the company's voice. See [RUNBOOK.md](../RUNBOOK.md#author-voices).
 
 `npm run doctor` checks that every job's skill is in the workspace's skill list.
 
