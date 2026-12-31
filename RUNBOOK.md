@@ -100,9 +100,9 @@ An author voice says how one named person writes: who they are to the reader, th
 
 Add a voice in one of three ways:
 
-- **Write it in Quiver**, with the rest of the workspace's marketing context.
-- **Import a Markdown file** into the marketing context. See [Move a voice file into Quiver](#move-a-voice-file-into-quiver) for the headings it looks for.
-- **Have Artemis draft it.** In Claude Code, with the Artemis plugin connected to the client's workspace, give it a few pieces the person wrote themselves. Ask it to draft an author voice from them and propose it to Quiver's context. A person reads the proposal and accepts it in Quiver.
+- **Write it in Quiver**, on the **Author Voices** card of the **Context** page.
+- **Import a Markdown file** from the same card. See [Move a voice file into Quiver](#move-a-voice-file-into-quiver) for the headings it looks for.
+- **Have Artemis draft it.** Update the Artemis plugin in Claude Code first, because older copies can't draft author voices. With the plugin connected to the client's workspace, give it at least three pieces the person wrote themselves. Ask it to draft an author voice from them and propose it to Quiver's context. A workspace member or admin reads the proposal and accepts it on the **Context** page.
 
 Give the voice the same name as the person's byline (upper and lower case don't matter), so Artemis can match a piece to its author's voice.
 
@@ -112,12 +112,13 @@ Give the voice the same name as the person's byline (upper and lower case don't 
 
 If the client's repo already has a voice file for someone:
 
-1. Import the file into the marketing context in Quiver. The import looks for these headings: **Identity**, **Signature phrases**, **Sentence patterns**, **Vocabulary, use**, **Vocabulary, avoid**, **Banned phrases**, and optionally **Story domain** and **Before and after** (a table with Before, After and Why columns).
-2. Check for text the import couldn't place under a heading. Move what matters into a section before you save. Rules that apply to everyone belong in the company's voice instead.
-3. Compare the saved voice with the file, and check the name matches the person's byline.
-4. If the repo has no `CLAUDE.md`, copy [the template's](https://github.com/built-for-devs/gtm-stack/blob/main/CLAUDE.md). If it has one, add the **Author voices** section from the template's.
-5. Search the repo for the old file's name and update anything that still points to it, such as agent instructions, jobs or scripts.
-6. Delete the file from the repo and commit, so there is only one copy to keep current. Git history keeps the old one.
+1. In Quiver, open the **Context** page. On the **Author Voices** card, choose **Import from Markdown**, then paste the text or choose the file. Don't use the **Import** button for the whole page. The import looks for these headings: **Identity**, **Signature phrases**, **Sentence patterns**, **Vocabulary, use**, **Vocabulary, avoid**, **Banned phrases**, **Story domain** and **Before and after** (a table with Before, After and Why columns). Only a name, a slug and an identity are required.
+2. Check the parts listed under **Needs a place**, which matched no section. Each one goes into Identity unless you choose another section or **Leave out**. Leave out rules that apply to everyone, and put them in the company's voice instead.
+3. Choose **Add voice**, then save a new context version. The voice isn't saved until you do.
+4. Compare the saved voice with the file, and check the name matches the person's byline.
+5. If the repo has no `CLAUDE.md`, copy [the template's](https://github.com/built-for-devs/gtm-stack/blob/main/CLAUDE.md). If it has one, add the **Author voices** section from the template's.
+6. Search the repo for the old file's name and update anything that still points to it, such as agent instructions, jobs or scripts.
+7. Delete the file from the repo and commit, so there is only one copy to keep current. Git history keeps the old one.
 
 ## 3. Model keys
 

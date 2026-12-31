@@ -11,8 +11,9 @@ An author voice says how one named person writes. Before you draft, edit or revi
 **Pick the voice in this order:**
 
 1. The one the person you're working with names.
-2. The content piece's `authorVoice`.
-3. The voice whose `name` matches the piece's `author`, ignoring case.
+2. The voice whose `name` matches the byline they give, ignoring case. If none matches, that author has no voice in Quiver: don't use the piece's saved voice, which belongs to the old byline.
+3. The content piece's `authorVoice`. If Quiver has no voice with that slug, say so and go on to the next rule.
+4. The voice whose `name` matches the piece's `author`, ignoring case.
 
 If several could apply and it isn't clear which, ask. In an unattended run, use no author voice and say so.
 
@@ -27,4 +28,4 @@ If several could apply and it isn't clear which, ask. In an unattended run, use 
 - **No byline:** use `brandVoice` only.
 - **Quiver has no `get_author_voice` tool or no `authorVoices` field:** use `brandVoice` and say so in one line.
 
-To add or change a voice, propose it with `propose_context_update` (field `authorVoices`). Only a person accepts it. Don't keep voice files in this repo.
+To add or change a voice, propose it with `propose_context_update` (field `authorVoices`). A workspace member accepts or dismisses it on Quiver's **Context** page. Never accept it yourself, and never write a voice with `apply_context_update`, which skips that review. Don't keep voice files in this repo.
